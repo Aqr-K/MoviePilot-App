@@ -1,3 +1,4 @@
+import { VuePluginLynxView, NativePluginDataPageView } from '@moviepilot/plugin_host';
 import {
   MoviePilotRepository,
   MpDashboardStats,
@@ -121,6 +122,28 @@ const WORD_CATEGORIES: WordCategoryDef[] = [
  * - 消息中心支持交互式回复（`POST /api/v1/message/web`）；
  * - 3D 社区勋章弹窗支持等级徽标、解锁条件、佩戴勋章（`/medals/wear`）与刷新勋章（`/medals/refresh`）。
  */
+interface DashboardPluginMeta {
+  id: string;
+  key?: string;
+  name?: string;
+}
+interface DashboardPluginPayload {
+  render_mode?: string;
+  elements?: Object[];
+  name?: string;
+}
+interface PluginWidgetRow {
+  id: string;
+  key: string;
+  title: string;
+  vue: boolean;
+  document: string;
+}
+interface NativeWidgetDocument {
+  render_mode: string;
+  page: Object[];
+}
+
 @Component
 export struct HarmonyDashboardPage {
   @StorageLink(HarmonyAppearanceStore.KEY_IS_DARK) isDark: boolean = true;
@@ -144,6 +167,7 @@ export struct HarmonyDashboardPage {
   @State private community: MpCommunityState = { githubLogin: 'MoviePilot', earnedCount: 0, totalCount: 7, medals: [] };
   @State private messages: MpMessageItem[] = [];
   @State private recentItems: MpMediaItem[] = [];
+  @State private widgets: PluginWidgetRow[] = [];
   @State private modules: CustomModulePref[] = DEFAULT_DASHBOARD_MODULES;
   @State private loading: boolean = true;
   @State private hasLoadedOnce: boolean = false;
@@ -212,6 +236,32 @@ export struct HarmonyDashboardPage {
     this.persistModules(copy);
   }
 
+  private async loadPluginWidgets(): Promise<PluginWidgetRow[]> {
+    if (!this.isSuperuser) { return []; }
+    const repo = MoviePilotRepository.shared();
+    const meta = await repo.get(['plugin', 'dashboard', 'meta']);
+    if (meta.status !== 200) { return []; }
+    const raw = JSON.parse(meta.body) as Object;
+    const list = (Array.isArray(raw) ? raw : (raw as Record<string, Object>)['data']) as DashboardPluginMeta[];
+    if (!Array.isArray(list)) { return []; }
+    const rows: PluginWidgetRow[] = [];
+    for (const item of list.slice(0, 16)) {
+      const path = ['plugin', 'dashboard', item.id];
+      if (item.key) { path.push(item.key); }
+      const result = await repo.get(path);
+      if (result.status !== 200) { continue; }
+      const body = JSON.parse(result.body) as Record<string, Object>;
+      if (!body) { continue; }
+      const data = (body['data'] ?? body) as DashboardPluginPayload;
+      const doc: NativeWidgetDocument = { render_mode: 'vuetify', page: data.elements ?? [] };
+      if (data.render_mode === 'vue' || doc.page.length > 0) {
+        rows.push({ id: item.id, key: item.key ?? '', title: data.name ?? item.name ?? item.id,
+          vue: data.render_mode === 'vue', document: JSON.stringify(doc) });
+      }
+    }
+    return rows;
+  }
+
   private async refreshDashboard(): Promise<void> {
     this.loading = true;
     if (!this.hasLoadedOnce) {
@@ -223,8 +273,10 @@ export struct HarmonyDashboardPage {
         repo.fetchDashboardStats(),
         repo.fetchCommunityMedals(),
         repo.fetchMessages(),
-        repo.fetchRecentlyAdded()
+        repo.fetchRecentlyAdded(),
+        this.loadPluginWidgets().catch((): PluginWidgetRow[] => [])
       ]);
+      this.widgets = res[4];
       this.stats = res[0];
       this.community = res[1];
       this.messages = res[2];
@@ -697,7 +749,20 @@ export struct HarmonyDashboardPage {
 
   @Builder
   renderDashboardModule(modId: string) {
-    if (modId === 'media_stats') {
+    if (modId === 'plugin_widgets') {
+      ForEach(this.widgets, (widget: PluginWidgetRow) => {
+        Column({ space: 8 }) {
+          Text(widget.title).width('100%').fontWeight(FontWeight.Bold)
+          if (widget.vue) {
+            VuePluginLynxView({ pluginId: widget.id, serverUrl: this.serverUrl, userName: this.userName,
+              surface: 'dashboard' }).height(220)
+          } else {
+            NativePluginDataPageView({ pluginId: widget.id, documentJson: widget.document,
+              serverUrl: this.serverUrl }).height(220)
+          }
+        }
+      }, (widget: PluginWidgetRow) => widget.id + ':' + widget.key)
+    } else if (modId === 'media_stats') {
       Column({ space: 12 }) {
         Text('媒体库统计').fontSize(18).fontWeight(FontWeight.Bold).fontColor(mpPrimaryText(this.isDark)).width('100%')
         Grid() {

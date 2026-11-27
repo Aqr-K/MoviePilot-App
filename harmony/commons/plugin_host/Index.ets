@@ -6,10 +6,10 @@ export {
   PluginDataBlock,
   HarmonyVueChromeController,
   NativePluginDataPageView,
-  IsolatedVuePluginWebView,
+  JsonPluginWebStyle,
   NativePluginHostView
 } from './src/main/ets/NativePluginFormView';
-export { HarmonyLocalPluginShellView } from './src/main/ets/runtime/HarmonyLocalPluginShellView';
+export { VuePluginLynxView } from './src/main/ets/runtime/VuePluginLynxView';
 export { HarmonyPluginRemoteCache } from './src/main/ets/runtime/HarmonyPluginRemoteCache';
 export {
   HarmonyPluginCapsuleAction,

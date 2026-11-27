@@ -146,7 +146,8 @@ import com.moviepilot.designsystem.SkeletonCardStyle
 import com.moviepilot.designsystem.SkeletonSurfaceRole
 import com.moviepilot.designsystem.SystemNotificationPreferencesStore
 import com.moviepilot.designsystem.contrastingForeground
-import com.moviepilot.pluginhost.IsolatedVuePluginWebView
+import com.moviepilot.pluginhost.JsonPluginWebStyle
+import com.moviepilot.pluginhost.VuePluginPage
 import com.moviepilot.pluginhost.NativePluginDataPageView
 import com.moviepilot.pluginhost.NativePluginFormRenderer
 import com.moviepilot.pluginhost.VuePluginChromeController
@@ -1828,6 +1829,7 @@ fun PluginDetailScreen(
     plugin: PluginItemDto,
     repository: MoviePilotRepository,
     openConfigFirst: Boolean = false,
+    navKey: String? = null,
     onBack: () -> Unit,
 ) {
     val colors = LocalMoviePilotColors.current
@@ -1845,6 +1847,7 @@ fun PluginDetailScreen(
             avatar = auth?.identity?.avatar.orEmpty(),
             isSuperuser = auth?.identity?.isSuperuser ?: true,
             originCookies = repository.exportOriginCookieEntries(),
+            repository = repository,
         )
     }
 
@@ -1861,7 +1864,6 @@ fun PluginDetailScreen(
     var formJson by remember(plugin.id) { mutableStateOf<String?>(null) }
     var isLoading by remember(plugin.id) { mutableStateOf(plugin.installed) }
     var forceVueWebMode by remember(plugin.id) { mutableStateOf(false) }
-    var usingLegacyVueFallback by remember(plugin.id) { mutableStateOf(false) }
     var showOverflowMenu by remember { mutableStateOf(false) }
     var hasUnsavedChanges by remember { mutableStateOf(false) }
     var showDiscardDialog by remember { mutableStateOf(false) }
@@ -1894,13 +1896,7 @@ fun PluginDetailScreen(
     val detectedVuePlugin = remember(plugin.renderMode, pageJson, formJson) {
         isDetectedFederationVuePlugin(plugin.renderMode, pageJson, formJson)
     }
-    val openInVueWebView = isInstalled && (forceVueWebMode || detectedVuePlugin)
-    val hideAppTopBar = shouldHideAppPluginTopBar(
-        isInstalled = isInstalled,
-        detectedVuePlugin = detectedVuePlugin,
-        usingLegacyFallback = usingLegacyVueFallback,
-    )
-
+    val openInVueWebView = isInstalled && (forceVueWebMode || detectedVuePlugin || navKey != null)
     val attemptLeave: () -> Unit = {
         when {
             openInVueWebView && vueChrome.requestClose() -> Unit
@@ -1909,7 +1905,7 @@ fun PluginDetailScreen(
         }
     }
 
-    BackHandler(enabled = hasUnsavedChanges || openInVueWebView || hideAppTopBar) {
+    BackHandler(enabled = hasUnsavedChanges || openInVueWebView) {
         attemptLeave()
     }
 
@@ -1920,27 +1916,7 @@ fun PluginDetailScreen(
         plugin.name
     }
 
-    if (hideAppTopBar) {
-        // 模块联邦插件自带顶部栏与关闭退出按钮：隐藏 App 顶栏与返回按钮，释放上方空间交由插件全屏展示
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(colors.sheetSurface)
-                .statusBarsPadding()
-                .navigationBarsPadding(),
-        ) {
-            IsolatedVuePluginWebView(
-                pluginId = plugin.id,
-                session = vueSession,
-                surface = if (currentIsConfigTab) VuePluginSurface.Config else VuePluginSurface.DataPage,
-                chromeController = vueChrome,
-                pluginHasPage = hasDataPage,
-                onLegacyFallbackChanged = { usingLegacyVueFallback = it },
-                onRequestExit = onBack,
-                modifier = Modifier.fillMaxSize(),
-            )
-        }
-    } else {
+    run {
         ExpressiveTintedScaffold(
         title = resolvedTopTitle,
         onBack = attemptLeave,
@@ -2153,14 +2129,15 @@ fun PluginDetailScreen(
                     contentPadding = PaddingValues(start = margin, end = margin, top = 16.dp, bottom = 32.dp),
                     modifier = Modifier.weight(1f),
                 )
+            } else if (forceVueWebMode && !detectedVuePlugin && navKey == null && !isLoading) {
+                JsonPluginWebStyle(plugin.id, vueSession,
+                    if (currentIsConfigTab) VuePluginSurface.Config else VuePluginSurface.DataPage,
+                    vueChrome, hasDataPage, Modifier.weight(1f))
             } else if (openInVueWebView) {
-                IsolatedVuePluginWebView(
+                VuePluginPage(
                     pluginId = plugin.id,
                     session = vueSession,
-                    surface = if (currentIsConfigTab) VuePluginSurface.Config else VuePluginSurface.DataPage,
-                    chromeController = vueChrome,
-                    pluginHasPage = hasDataPage,
-                    onLegacyFallbackChanged = { usingLegacyVueFallback = it },
+                    surface = navKey?.let { VuePluginSurface.AppPage(it) } ?: if (currentIsConfigTab) VuePluginSurface.Config else VuePluginSurface.DataPage,
                     onRequestExit = onBack,
                     modifier = Modifier
                         .weight(1f)
@@ -2179,7 +2156,7 @@ fun PluginDetailScreen(
                                 Text("该插件暂未返回数据页内容", color = colors.textSecondary, fontSize = 14.sp)
                             }
                         } else if (raw.contains("\"render_mode\":\"vue\"") || raw.contains("\"render_mode\": \"vue\"")) {
-                            IsolatedVuePluginWebView(
+                            VuePluginPage(
                                 pluginId = plugin.id,
                                 session = vueSession,
                                 surface = VuePluginSurface.DataPage,

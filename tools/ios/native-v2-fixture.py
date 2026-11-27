@@ -256,7 +256,7 @@ class NativeHandler(BaseHTTPRequestHandler):
                     "ready", "new", "otp", "expired", "unavailable", "slow",
                     "discovery-only", "resource-search-only", "search-failed", "storage-failed",
                     "partial-discovery-failed", "subscribe-failed", "mediaserver",
-                    "logs-empty", "logs-failed",
+                    "logs-empty", "logs-failed", "lynx-page",
                 }:
                     raise ValueError()
             except (KeyError, ValueError, TypeError):
@@ -385,6 +385,43 @@ class NativeHandler(BaseHTTPRequestHandler):
         parts = [unquote(segment) for segment in path.strip("/").split("/") if segment]
         name = parts[0] if parts else ""
         endpoint = "/".join(parts[1:])
+        if name in self.server.profiles and endpoint == "api/v1/plugin/VueCompatDemo" and self.command in {"PUT", "GET"}:
+            if self.headers.get("Authorization") != f"Bearer synthetic-native-{name}":
+                self.reply(401, {"success": False})
+                return
+            with self.server.lock:
+                profile = self.server.profiles[name]
+                profile["counts"][f"{self.command} {endpoint}"] += 1
+                if self.command == "PUT":
+                    payload = json.loads(body)
+                    if payload != {"count": 5}:
+                        self.reply(422, {"success": False, "message": "计数值不匹配"})
+                        return
+                    profile["vue_config"] = payload
+                data = profile.get("vue_config", {"count": 4})
+            self.reply(200, data if self.command == "GET" else {"success": True, "message": "", "data": None})
+            return
+        if name in self.server.profiles and self.command == "GET" and endpoint.startswith("api/v1/plugin/file/VueCompatDemo/dist/lynx/"):
+            if f"MoviePilot={self.resource_token(name)}" not in (self.headers.get("Cookie") or "").split("; "):
+                self.reply(401, {"success": False})
+                return
+            filename = endpoint.rsplit("/", 1)[-1]
+            if filename != "manifest.json" and not re.fullmatch(r"[0-9a-f]{64}\.lynx\.bundle", filename):
+                self.reply(404, {})
+                return
+            resource = Path(__file__).with_name("fixtures") / "vue-counter" / filename
+            if not resource.is_file():
+                self.reply(404, {})
+                return
+            with self.server.lock:
+                self.server.profiles[name]["counts"][f"GET {endpoint}"] += 1
+            data = resource.read_bytes()
+            self.send_response(200)
+            self.send_header("Content-Type", "application/json" if filename == "manifest.json" else "application/octet-stream")
+            self.send_header("Content-Length", str(len(data)))
+            self.end_headers()
+            self.wfile.write(data)
+            return
         if name in self.server.profiles and self.command in {"GET", "HEAD"}:
             if endpoint == "api/v1/mediaserver/stream":
                 self.mediaserver_stream_endpoint(name)
@@ -2138,6 +2175,19 @@ export async function get(moduleName) {
         plugin_id = endpoint.rsplit("/", 1)[-1]
         if plugin_id == "VueCompatDemo":
             self.reply(200, {"success": True, "message": "", "data": {"render_mode": "vue", "page": []}})
+            return
+        if plugin_id == "DemoPlugin" and mode == "lynx-page":
+            # 由前端 examples/plugin-lynx 构建。普通页面与模板文本不同，以检验真正的原生加载。
+            bundle = Path(__file__).with_name("fixtures") / "plugin-page.lynx.bundle"
+            root = {
+                "component": "div",
+                "content": [{"component": "span", "text": "普通数据页"}],
+                "lynx": {
+                    "version": 1, "bundle": base64.b64encode(bundle.read_bytes()).decode("ascii"),
+                    "initialData": {"title": "展开同步详情", "details": "已同步 12 项"},
+                },
+            }
+            self.reply(200, {"render_mode": "vuetify", "page": [root]})
             return
         page = [
             {

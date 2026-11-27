@@ -6,6 +6,7 @@ plugins {
 
 android {
     namespace = "com.moviepilot.pluginhost"
+    sourceSets["main"].assets.srcDir("../../shared/lynx-controls/assets")
     compileSdk = 35
     buildToolsVersion = "35.0.0"
     defaultConfig { minSdk = 29 }
@@ -20,6 +21,7 @@ android {
 dependencies {
     api(project(":design-system"))
     api(project(":core-rust-bridge"))
+    implementation("org.lynxsdk.lynx:lynx:4.0.0")
     implementation(libs.androidx.webkit)
     implementation(libs.okhttp)
 }

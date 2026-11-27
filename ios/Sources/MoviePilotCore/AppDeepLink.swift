@@ -336,7 +336,7 @@ public enum AppDeepLink: Equatable, Hashable, Sendable {
   /// 插件中心；`installedOnly` 为真时打开已安装插件视图，否则打开插件市场。
   case plugins(installedOnly: Bool)
   /// 直达指定插件详情弹窗/配置页（`surface`: `data`/`config`）。
-  case pluginDetail(pluginID: String, surface: String?)
+  case pluginDetail(pluginID: String, surface: String?, navKey: String? = nil)
   /// 智能助手，可选预填输入草稿（绝不自动发送）。
   case agent(prompt: String?)
   /// 音乐中心。
@@ -775,6 +775,7 @@ public enum AppDeepLink: Equatable, Hashable, Sendable {
       return .messages
 
     case "plugin", "plugins", "apps":
+      let navKey = sanitizeOptionalText(queryValue(in: queryItems, keys: ["nav_key"]), maxUTF8: 128)
       if lower.count == 1 {
         if let rawID = queryValue(in: queryItems, keys: ["id"])?
           .trimmingCharacters(in: .whitespacesAndNewlines),
@@ -783,7 +784,7 @@ public enum AppDeepLink: Equatable, Hashable, Sendable {
           guard isValidIdentifier(rawID, maxLength: 128) else { return nil }
           let surf = sanitizeOptionalText(
             queryValue(in: queryItems, keys: ["surface"]), maxUTF8: 32)
-          return .pluginDetail(pluginID: rawID, surface: surf)
+          return .pluginDetail(pluginID: rawID, surface: surf, navKey: navKey)
         }
         let tab = queryValue(in: queryItems, keys: ["tab"])?.lowercased()
         if let tab, !tab.isEmpty {
@@ -803,7 +804,7 @@ public enum AppDeepLink: Equatable, Hashable, Sendable {
         guard isValidIdentifier(rawSeg, maxLength: 128) else { return nil }
         let surf = sanitizeOptionalText(
           queryValue(in: queryItems, keys: ["surface"]), maxUTF8: 32)
-        return .pluginDetail(pluginID: rawSeg, surface: surf)
+        return .pluginDetail(pluginID: rawSeg, surface: surf, navKey: navKey)
       }
 
     case "agent", "assistant", "ai":

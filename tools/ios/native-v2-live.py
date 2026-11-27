@@ -125,7 +125,7 @@ def main():
     environment["DEVELOPER_DIR"] = "/Applications/Xcode.app/Contents/Developer"
     environment["TMPDIR"] = str(args.derived_data.resolve().parent / "tmp")
     command = [
-        "xcodebuild", "-project", "ios/MoviePilot.xcodeproj", "-scheme", "MoviePilot",
+        "xcodebuild", "-workspace", "ios/MoviePilot.xcworkspace", "-scheme", "MoviePilot",
         "-destination", "platform=iOS Simulator,id=" + args.device,
         "-derivedDataPath", str(args.derived_data), "-clonedSourcePackagesDirPath",
         "/Volumes/DISK/Xcode/SourcePackages", "-resultBundlePath", str(raw),

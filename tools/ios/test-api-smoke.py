@@ -70,7 +70,7 @@ def main():
                  "testOTPAndSessionNotRemembered", "testUserEditorPreservesUneditedFields",
                  "testPluginLogSnapshotLoadsRefreshesAndRetries", "testNativeDiagnosticsAndShortcutsTools"]
         if args.only_test:
-            if set(args.only_test) - set(tests):
+            if set(args.only_test) - {*tests, "testNativeLynxPluginDataPage", "testNativeVuePluginLynxSave"}:
                 raise ValueError("只能选择已声明的 smoke 用例")
             tests = list(dict.fromkeys(args.only_test))
         result = scratch / "smoke.xcresult"

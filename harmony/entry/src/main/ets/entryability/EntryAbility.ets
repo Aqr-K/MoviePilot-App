@@ -1,3 +1,4 @@
+import { LynxEnv } from '@lynx/lynx';
 import { UIAbility, Want, AbilityConstant, Configuration, ConfigurationConstant, common } from '@kit.AbilityKit';
 import { display, window, KeyboardAvoidMode } from '@kit.ArkUI';
 import { HarmonyAdaptiveLayout, HarmonyAppearanceStore, PlaybackPreferencesStore } from '@moviepilot/design_system';
@@ -49,6 +50,7 @@ export default class EntryAbility extends UIAbility {
   }
 
   onCreate(want: Want, _launchParam: AbilityConstant.LaunchParam): void {
+    LynxEnv.initialize(this.context);
     HarmonyAppearanceStore.initDefaults();
     HarmonyAppearanceStore.ensureAppStorageDefaults();
     PlaybackPreferencesStore.ensureAppStorageDefaults();

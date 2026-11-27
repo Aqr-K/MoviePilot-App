@@ -58,7 +58,7 @@ struct NativePluginLocalRuntimeView: View {
   let session: NativeSession
   let pluginID: String
   let pluginName: String
-  let surface: NativeVuePluginWebContainer.Surface
+  let surface: NativeVuePluginLynxContainer.Surface
   let sheetBridge: NativeVueSheetBridge?
   let pluginHasPage: Bool
   let onFallbackToLegacy: () -> Void

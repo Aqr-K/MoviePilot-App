@@ -452,7 +452,6 @@ final class NativeAppModel: ObservableObject {
       NotificationService.shared.attachNative(session)
       WidgetService.shared.reconcile(native: session)
       NativeSystemRouteHub.shared.resolvePending(for: session.instance.id.uuidString)
-      PluginWebViewPool.shared.scheduleIdlePrewarm()
       reportUsageIfEnabled(for: session)
       return
     }

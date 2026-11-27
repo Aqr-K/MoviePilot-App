@@ -6,7 +6,7 @@ import {
   mpPrimaryText,
   mpSecondaryText
 } from '@moviepilot/design_system';
-import { HarmonyLocalPluginShellView } from './HarmonyLocalPluginShellView';
+import { VuePluginLynxView } from './VuePluginLynxView';
 import { HarmonyPluginHeaderAction } from './HarmonyPluginHostBridgeV2';
 
 /** 鸿蒙最小化悬浮胶囊上的快捷动作项。 */
@@ -161,6 +161,7 @@ export class HarmonyPluginCapsuleManager {
     if (cur && cur.pluginId.toLowerCase() === pluginId.toLowerCase()) {
       cur.isMinimized = false;
       cur.surface = surface || cur.surface;
+      cur.navKey = navKey;
       if (repoBase.length > 0) {
         cur.serverUrl = repoBase;
       }
@@ -186,7 +187,7 @@ export class HarmonyPluginCapsuleManager {
     });
   }
 
-  /** 将当前打开的联邦插件转为紧凑单行最小化悬浮胶囊（不卸载底层 ArkWeb）。 */
+  /** 将当前打开的联邦插件转为紧凑单行最小化悬浮胶囊（不卸载底层 LynxView）。 */
   minimizeActive(payload: Record<string, Object>, fallbackPluginId: string, fallbackName: string): void {
     const cur = this.currentState();
     const parsedActions = HarmonyPluginCapsuleManager.parseActions(payload['actions']);
@@ -319,7 +320,7 @@ export class HarmonyPluginCapsuleManager {
     this.saveState(cur);
   }
 
-  /** 彻底关闭联邦插件并触发底层 ArkWeb 卸载释放。 */
+  /** 彻底关闭联邦插件并触发底层 LynxView 卸载释放。 */
   closeAndDestroy(): void {
     this.dispatchActionHandler = null;
     this.requestBackHandler = null;
@@ -380,7 +381,7 @@ export class HarmonyPluginCapsuleManager {
 
 /**
  * 顶层常驻 Vue 联邦插件保活宿主层：
- * 全屏打开时铺满窗口响应交互，最小化为胶囊时收缩为透明零命中节点持续保活 ArkWeb 实例。
+ * 全屏打开时铺满窗口响应交互，最小化为胶囊时收缩为透明零命中节点持续保活 LynxView 实例。
  */
 @Component
 export struct HarmonyGlobalVuePluginOverlay {
@@ -411,30 +412,11 @@ export struct HarmonyGlobalVuePluginOverlay {
   build() {
     if (this.parseState() !== null) {
       Column() {
-        HarmonyLocalPluginShellView({
-          pluginId: this.parseState()!.pluginId,
-          pluginName: this.parseState()!.pluginName,
-          serverUrl: this.serverUrl,
-          authToken: this.authToken,
-          userName: this.userName,
-          userAvatar: this.userAvatar,
-          isSuperuser: this.isSuperuser,
-          surface: this.parseState()!.surface,
-          navKey: this.parseState()!.navKey,
-          pluginHasPage: this.parseState()!.pluginHasPage,
-          onHeaderUpdate: (_title: string, _actions: HarmonyPluginHeaderAction[]) => {},
-          onRequestDismiss: () => {
-            HarmonyPluginCapsuleManager.shared().closeAndDestroy();
-          },
-          onFallbackToLegacy: () => {
-            const st = this.parseState();
-            const pid = st ? st.pluginId : '';
-            const surf = st ? st.surface : 'dataPage';
-            HarmonyPluginCapsuleManager.shared().closeAndDestroy();
-            if (pid.length > 0) {
-              this.onFallbackToLegacy(pid, surf);
-            }
-          }
+        VuePluginLynxView({
+          pluginId: this.parseState()!.pluginId, serverUrl: this.serverUrl, userName: this.userName,
+          surface: this.parseState()!.surface, navKey: this.parseState()!.navKey,
+          onClose: () => { HarmonyPluginCapsuleManager.shared().closeAndDestroy(); }
+
         })
       }
       .width(this.parseState()!.isMinimized ? 1 : '100%')

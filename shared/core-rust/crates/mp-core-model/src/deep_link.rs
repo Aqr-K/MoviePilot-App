@@ -305,6 +305,8 @@ pub enum AppDeepLink {
     PluginDetail {
         plugin_id: String,
         surface: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        nav_key: Option<String>,
     },
     Agent {
         prompt: Option<String>,
@@ -666,6 +668,10 @@ impl AppDeepLink {
                         return Some(Self::PluginDetail {
                             plugin_id: seg.clone(),
                             surface: query.get("surface").cloned(),
+                            nav_key: query
+                                .get("nav_key")
+                                .filter(|key| !key.is_empty() && key.len() <= 128)
+                                .cloned(),
                         });
                     }
                     return None;
@@ -675,6 +681,10 @@ impl AppDeepLink {
                         return Some(Self::PluginDetail {
                             plugin_id: raw_id.to_string(),
                             surface: query.get("surface").cloned(),
+                            nav_key: query
+                                .get("nav_key")
+                                .filter(|key| !key.is_empty() && key.len() <= 128)
+                                .cloned(),
                         });
                     }
                     return None;

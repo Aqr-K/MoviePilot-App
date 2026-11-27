@@ -27,10 +27,10 @@
 | 插件界面 | App 如何处理 | 插件开发者需要做什么 |
 | --- | --- | --- |
 | `render_mode: "vuetify"` 的 JSON 配置表单、数据页 | 使用原生组件呈现常用表单、列表、表格、图表等内容 | 沿用后端的 `conf` / `model`、`page` / `elements` 协议，无需调用 JS SDK |
-| `render_mode: "vue"` 的模块联邦插件 | 在隔离的本地 `plugin-shell` 中挂载 Vue 组件，由原生桥接提供网络和设备能力 | 接收宿主传入的 `api`、`hostSdk` 等 props，按能力检测结果调用扩展 |
-| 导航声明的插件全页入口 | 根据 `nav_key` 加载对应的联邦组件 | 正确声明导航、权限和模块暴露名；全页仍是 Vue 组件，不是另一套 JSON 全页协议 |
+| `render_mode: "vue"` 的模块联邦插件 | 在 LynxView 中挂载独立编译的 Vue 组件 | 使用相同源码构建 Web 联邦与 App 产物，发布 `dist/lynx/` |
+| 导航声明的插件全页入口 | 按清单的 `navKeys` 选择对应的组件 | 正确声明导航、权限和模块暴露名；全页仍是 Vue 组件，不是另一套 JSON 全页协议 |
 
-Vue 插件继续使用原有模块联邦构建，App 兼容现有两种联邦构建方式，无需把原生代码打进插件。宿主共享 Vue / Vuetify；插件不要另起一套根应用、路由或登录流程。
+Web 加载模块联邦入口。App 读取同一插件目录下的 Lynx 清单，按版本调用随宿主安装的共享控件。双产物的入口、事件和构建示例见 [Lynx 插件数据页](#lynx-插件数据页)。以下联邦 SDK 能力适用于 Web 联邦宿主。
 
 | 场景 | 联邦暴露名 | 宿主额外传入的 props |
 | --- | --- | --- |
@@ -546,3 +546,23 @@ if (sdk?.supports('native.widget')) {
 - [HarmonyOS 桥接](../harmony/commons/plugin_host/src/main/ets/runtime/HarmonyPluginHostBridgeV2.ets) / [原生能力](../harmony/commons/plugin_host/src/main/ets/runtime/HarmonyPluginNativeCapabilities.ets)
 - [Android 插件桌面小组件](../android/widget/src/main/java/com/moviepilot/widget/MoviePilotPluginGlanceWidget.kt)
 - [内部设计与实现记录](design/README.md)
+
+## Lynx 插件数据页
+
+### Vue 插件
+
+在前端仓库的 `examples/plugin-lynx/compiler` 中导入 `lynxPluginPages`。构建器与 Web 联邦共用 `exposes`，输出 `dist/lynx/manifest.json` 和内容寻址的 lazy bundle。清单的 `entries` 对应 Config、Page、Dashboard、AppPage 等导出，`navKeys` 将命名导航键映射到导出。控件 ABI 1 使用 Vue 响应式运行时渲染卡片、行列、按钮与开关。App 通过安装实例的资源 Cookie 获取代码，保存操作绑定到打开页面的物理插件 ID。
+
+三端共用 `shared/lynx-controls/assets/controls-v1.lynx.bundle`。维护控件时，在 `shared/lynx-controls` 运行 `corepack yarn install --frozen-lockfile` 和 `corepack yarn build`，然后在仓库根目录运行 `python3 tools/sync-all.py` 同步鸿蒙资源。App 校验插件摘要后缓存代码，网络不可用时可以重新打开缓存页面。未安装所需产物的 Vue 插件会显示缺包提示。
+
+### Vuetify JSON 数据页
+
+在 `get_page()` 的唯一根节点上声明 `lynx`。节点的 `content` 提供浏览器、旧客户端及模板加载失败时显示的标准页面。后端继续返回 `render_mode: "vuetify"`，插件的配置表单沿用原协议。
+
+| 字段 | 含义 |
+| --- | --- |
+| `lynx.version` | 数字 `1` |
+| `lynx.bundle` | 自包含的原生 Lynx bundle，以标准 Base64 编码，解码后至多 1 MiB |
+| `lynx.initialData` | 可选 JSON 对象，示例页面通过 `useInitData()` 读取，默认为空对象 |
+
+构建时设置 `pluginReactLynx` 的 `engineVersion` 为 `3.6`，以兼容鸿蒙 API 12。将同一个 bundle 随插件发布，按当前实例填充初始数据和普通页面内容。iOS、Android、鸿蒙通过原生 LynxView 加载模板。三端均仅向模板传入这里声明的数据。可构建的页面及 Python 包装函数见前端仓库 `examples/plugin-lynx/`。

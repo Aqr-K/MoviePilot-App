@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -659,6 +660,13 @@ fun DashboardScreen(
                                     NativeSectionHeader(title = meta.name.ifBlank { meta.id }, subtitle = "插件仪表盘")
                                     NativePluginDataPageView(
                                         rawPageJson = widgetJson,
+                                        pluginId = meta.id,
+                                        vueEntry = "Dashboard",
+                                        vueSession = auth?.let { com.moviepilot.pluginhost.VuePluginSessionPayload(
+                                            serverUrl = it.serverUrl, authToken = it.token, userId = it.identity.id,
+                                            originCookies = repository.exportOriginCookieEntries(), repository = repository,
+                                        ) },
+                                        modifier = Modifier.heightIn(min = 160.dp, max = 440.dp),
                                         resolveImageUrl = { repository.resolveImageUrl(it) },
                                         scrollable = false,
                                     )

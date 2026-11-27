@@ -33,6 +33,7 @@
 		3CBB675738DCDAD4D0C9ADB9 /* NativeWorkflowsPage.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2E76B95589CF91ADA4DD7FA6 /* NativeWorkflowsPage.swift */; };
 		3D424A853E324626526E7C32 /* NativePluginCronEditor.swift in Sources */ = {isa = PBXBuildFile; fileRef = 956812F9BDCA0C80A21A1D4D /* NativePluginCronEditor.swift */; };
 		41EAC1FFF43BBB88B9E028CD /* NativeAppearanceSettingsPage.swift in Sources */ = {isa = PBXBuildFile; fileRef = F3EF638076E3852573384373 /* NativeAppearanceSettingsPage.swift */; };
+		46E7B53838AC44AFDB00706A /* MPPluginLynxView.m in Sources */ = {isa = PBXBuildFile; fileRef = 65D9419F9A7F3AEEFC701C79 /* MPPluginLynxView.m */; };
 		49B4D0B75FD74C15C723375D /* MediaPictureInPictureController.swift in Sources */ = {isa = PBXBuildFile; fileRef = D33F2AC19EE7708468CFADFF /* MediaPictureInPictureController.swift */; };
 		49E389A8F3CA2E221DC15FD7 /* MpvPlaybackEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = 800433E6B69542DBF4C24A8B /* MpvPlaybackEngine.swift */; };
 		528DDA8EB6B423A11DB733E6 /* TokenStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7E0A361DAFEEE9F51B4F91B7 /* TokenStore.swift */; };
@@ -51,6 +52,7 @@
 		713D9E91E655AFBD94513CE8 /* NativeCommunityMedal3D.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2E6175439779975CFCB2785F /* NativeCommunityMedal3D.swift */; };
 		74BB072F347838874E453BDA /* MoviePilotCore in Frameworks */ = {isa = PBXBuildFile; productRef = 5EA1036A3B6223749CA83C56 /* MoviePilotCore */; };
 		81225805767A9EA522F839C9 /* PluginShell in Resources */ = {isa = PBXBuildFile; fileRef = E0B1D45452F242A84DDE3942 /* PluginShell */; };
+		73A41572BFEE43BE913AC917 /* controls-v1.lynx.bundle in Resources */ = {isa = PBXBuildFile; fileRef = 61876E1342FF49BB807288CD /* controls-v1.lynx.bundle */; };
 		81605C89FB80C7DDEB3B42C2 /* CinematicForms.swift in Sources */ = {isa = PBXBuildFile; fileRef = BDEA5C38B21EC1C887096B9D /* CinematicForms.swift */; };
 		823F9719D320A50E3E7ACBFF /* NativeMediaPlaybackLauncher.swift in Sources */ = {isa = PBXBuildFile; fileRef = 87FA9E46584D4776F3809815 /* NativeMediaPlaybackLauncher.swift */; };
 		829193295537184F82B85CD6 /* DanmakuOverlayView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0CA465A96819E82D53BC7932 /* DanmakuOverlayView.swift */; };
@@ -64,6 +66,7 @@
 		98EB4831D3C52B37D00D990D /* NativePluginComboboxEditor.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6FA5AFA5548F3E007A5709E9 /* NativePluginComboboxEditor.swift */; };
 		9A697B5E5AFFE2064EF6A510 /* PlaybackEngineFactory.swift in Sources */ = {isa = PBXBuildFile; fileRef = C9227646C7A4D3E9ADF81E79 /* PlaybackEngineFactory.swift */; };
 		9AACAF7FD197B1F573D94927 /* NativePluginLocalRuntimeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F2E56EC08A9E0B58E242AF9F /* NativePluginLocalRuntimeView.swift */; };
+		9CFA06A0F2C66A97E76EE146 /* Pods_MoviePilot.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 889C5217CD80F0E482CEC5CB /* Pods_MoviePilot.framework */; };
 		9D0CE41BA43CAC19187B26D4 /* NativePluginMarketPage.swift in Sources */ = {isa = PBXBuildFile; fileRef = FF26A18662E7326F40027471 /* NativePluginMarketPage.swift */; };
 		9DF0F4028DD3BB274401298C /* NativeAppModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 56A041E4198BE71B63A2B109 /* NativeAppModel.swift */; };
 		A00578865C31AF937E3631BA /* DanmakuRepository.swift in Sources */ = {isa = PBXBuildFile; fileRef = B3191247C287F641E8A353FB /* DanmakuRepository.swift */; };
@@ -191,6 +194,8 @@
 		5F33A2CBF14E52CA99816FE7 /* NativeSitesPage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NativeSitesPage.swift; sourceTree = "<group>"; };
 		5F9B30B754752545394EF900 /* Widgets.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = Widgets.entitlements; sourceTree = "<group>"; };
 		64E08B040825C4BB1B965C7E /* NativeDiscoverPage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NativeDiscoverPage.swift; sourceTree = "<group>"; };
+		65D67F918295E0325F6112C0 /* Pods-MoviePilot.release.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-MoviePilot.release.xcconfig"; path = "Target Support Files/Pods-MoviePilot/Pods-MoviePilot.release.xcconfig"; sourceTree = "<group>"; };
+		65D9419F9A7F3AEEFC701C79 /* MPPluginLynxView.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = MPPluginLynxView.m; sourceTree = "<group>"; };
 		68C6FA6CA18037E7B4A18B47 /* NativeSystemSettingsPage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NativeSystemSettingsPage.swift; sourceTree = "<group>"; };
 		6FA5AFA5548F3E007A5709E9 /* NativePluginComboboxEditor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NativePluginComboboxEditor.swift; sourceTree = "<group>"; };
 		7566D9064F4C7139A064B5BD /* NativeSubscribeEditorSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NativeSubscribeEditorSheet.swift; sourceTree = "<group>"; };
@@ -203,6 +208,7 @@
 		800433E6B69542DBF4C24A8B /* MpvPlaybackEngine.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MpvPlaybackEngine.swift; sourceTree = "<group>"; };
 		82505BCAA1DF4DB8495B8348 /* NativeSystemModulesPage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NativeSystemModulesPage.swift; sourceTree = "<group>"; };
 		87FA9E46584D4776F3809815 /* NativeMediaPlaybackLauncher.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NativeMediaPlaybackLauncher.swift; sourceTree = "<group>"; };
+		889C5217CD80F0E482CEC5CB /* Pods_MoviePilot.framework */ = {isa = PBXFileReference; explicitFileType = wrapper.framework; includeInIndex = 0; path = Pods_MoviePilot.framework; sourceTree = BUILT_PRODUCTS_DIR; };
 		894C43E166ED37461CBC2171 /* DanmakuPreferences.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DanmakuPreferences.swift; sourceTree = "<group>"; };
 		92FC46BA3B51393FE1CBD566 /* NativeUsersPage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NativeUsersPage.swift; sourceTree = "<group>"; };
 		937552AB1FC12F2CB12D3D13 /* PlaybackRouteResolver.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlaybackRouteResolver.swift; sourceTree = "<group>"; };
@@ -242,6 +248,7 @@
 		DDA1934688E4D109E194DB96 /* WidgetService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WidgetService.swift; sourceTree = "<group>"; };
 		DDC39012EDE608FCCD82D37B /* NativeDeviceLayout.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NativeDeviceLayout.swift; sourceTree = "<group>"; };
 		E0B1D45452F242A84DDE3942 /* PluginShell */ = {isa = PBXFileReference; lastKnownFileType = folder; name = PluginShell; path = MoviePilot/Resources/PluginShell; sourceTree = SOURCE_ROOT; };
+		61876E1342FF49BB807288CD /* controls-v1.lynx.bundle */ = {isa = PBXFileReference; lastKnownFileType = file; name = controls-v1.lynx.bundle; path = "../shared/lynx-controls/assets/controls-v1.lynx.bundle"; sourceTree = SOURCE_ROOT; };
 		E2CBAA3DC386BDCFF67D1137 /* NativeMediaDetailPage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NativeMediaDetailPage.swift; sourceTree = "<group>"; };
 		E93AFCC3E95380CC87531EFD /* zh-Hant */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "zh-Hant"; path = "zh-Hant.lproj/InfoPlist.strings"; sourceTree = "<group>"; };
 		EBE1EA601497A25CA8C37673 /* PlaybackEngine.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlaybackEngine.swift; sourceTree = "<group>"; };
@@ -252,6 +259,7 @@
 		F2E56EC08A9E0B58E242AF9F /* NativePluginLocalRuntimeView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NativePluginLocalRuntimeView.swift; sourceTree = "<group>"; };
 		F3EF638076E3852573384373 /* NativeAppearanceSettingsPage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NativeAppearanceSettingsPage.swift; sourceTree = "<group>"; };
 		F5CA3958D36BFB5E17CA6E7E /* NativeSubscribeCommunityPage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NativeSubscribeCommunityPage.swift; sourceTree = "<group>"; };
+		F8A85A1D51F42E4C007078BA /* Pods-MoviePilot.debug.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-MoviePilot.debug.xcconfig"; path = "Target Support Files/Pods-MoviePilot/Pods-MoviePilot.debug.xcconfig"; sourceTree = "<group>"; };
 		F9AB903ED4FAEABC5A9E0569 /* NativeMoreHubPage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NativeMoreHubPage.swift; sourceTree = "<group>"; };
 		FF26A18662E7326F40027471 /* NativePluginMarketPage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NativePluginMarketPage.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
@@ -266,6 +274,7 @@
 				ED7AB3AFEFD8AAECD1B05FBF /* MoviePilotPluginForms in Frameworks */,
 				54E9EBAF180B0BCF04DE4FC6 /* MPVKit-GPL in Frameworks */,
 				AE1BC677FE3EE056914DD6BA /* VLCKit in Frameworks */,
+				9CFA06A0F2C66A97E76EE146 /* Pods_MoviePilot.framework in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -400,7 +409,19 @@
 				9AF90AA7B61F0D7CF4C99A59 /* NativeDesignSystem */,
 				B5D93B3640257B07FA889008 /* Packages */,
 				892DB6753E28CB0376EE1229 /* Products */,
+				8472F83E1D4F4B92856F5736 /* Pods */,
+				C3C734F57C6F52DF5B3847C3 /* Frameworks */,
 			);
+			sourceTree = "<group>";
+		};
+		8472F83E1D4F4B92856F5736 /* Pods */ = {
+			isa = PBXGroup;
+			children = (
+				F8A85A1D51F42E4C007078BA /* Pods-MoviePilot.debug.xcconfig */,
+				65D67F918295E0325F6112C0 /* Pods-MoviePilot.release.xcconfig */,
+			);
+			name = Pods;
+			path = Pods;
 			sourceTree = "<group>";
 		};
 		892DB6753E28CB0376EE1229 /* Products */ = {
@@ -456,6 +477,7 @@
 				B49D224903D83A20EF07FF85 /* CommunityMedals */,
 				571C52ACC53E9ADFF2774ACA /* LaunchScreen.storyboard */,
 				E0B1D45452F242A84DDE3942 /* PluginShell */,
+				61876E1342FF49BB807288CD /* controls-v1.lynx.bundle */,
 				074E2F176D7B19065BD0557F /* ThirdPartyNotices.txt */,
 				5F9B30B754752545394EF900 /* Widgets.entitlements */,
 				04E88BB7343F2CD8583FABF2 /* InfoPlist.strings */,
@@ -495,6 +517,14 @@
 			path = Playback;
 			sourceTree = "<group>";
 		};
+		C3C734F57C6F52DF5B3847C3 /* Frameworks */ = {
+			isa = PBXGroup;
+			children = (
+				889C5217CD80F0E482CEC5CB /* Pods_MoviePilot.framework */,
+			);
+			name = Frameworks;
+			sourceTree = "<group>";
+		};
 		EC09BDB72159285D26C06C66 /* PluginWeb */ = {
 			isa = PBXGroup;
 			children = (
@@ -504,6 +534,7 @@
 				5D13029A866D8EC8500F1592 /* PluginNativeCapabilitiesService.swift */,
 				17BA1AD0A6153767FAE766F9 /* PluginRemoteDiskCache.swift */,
 				B3FF0D1740E03C0842FF3D7E /* PluginRemoteRuntimeModels.swift */,
+				65D9419F9A7F3AEEFC701C79 /* MPPluginLynxView.m */,
 				43A6F2A1F8489C21FBF44F14 /* PluginShellSchemeHandler.swift */,
 				45EAB81992967CE5216573A7 /* PluginWebViewPool.swift */,
 			);
@@ -537,10 +568,12 @@
 			isa = PBXNativeTarget;
 			buildConfigurationList = F8789B3CD6539F406D10081C /* Build configuration list for PBXNativeTarget "MoviePilot" */;
 			buildPhases = (
+				73C801669534826EF71E4BEF /* [CP] Check Pods Manifest.lock */,
 				A024A51B23104B868F5A00EA /* Sources */,
 				065BDDECA607E3275AADE990 /* Resources */,
 				7F5BE2EA1DC8A22CBDB7824C /* Frameworks */,
 				36FE4C94186135639964AFDB /* Embed Foundation Extensions */,
+				CAA72844B0B2BF1374D74278 /* [CP] Copy Pods Resources */,
 			);
 			buildRules = (
 			);
@@ -571,8 +604,6 @@
 				B2AF75E479D5C85E405E6B87 /* PBXTargetDependency */,
 			);
 			name = MoviePilotUITests;
-			packageProductDependencies = (
-			);
 			productName = MoviePilotUITests;
 			productReference = 45F7C55CF76C93C422A267E7 /* MoviePilotUITests.xctest */;
 			productType = "com.apple.product-type.bundle.ui-testing";
@@ -639,6 +670,7 @@
 				DD0E2E99E6765F70226EBAF8 /* InfoPlist.strings in Resources */,
 				E4468F866BDEF9BB3036AF33 /* LaunchScreen.storyboard in Resources */,
 				81225805767A9EA522F839C9 /* PluginShell in Resources */,
+				73A41572BFEE43BE913AC917 /* controls-v1.lynx.bundle in Resources */,
 				60C934B3A627113848AA3617 /* ThirdPartyNotices.txt in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -652,6 +684,48 @@
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 /* End PBXResourcesBuildPhase section */
+
+/* Begin PBXShellScriptBuildPhase section */
+		73C801669534826EF71E4BEF /* [CP] Check Pods Manifest.lock */ = {
+			isa = PBXShellScriptBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputFileListPaths = (
+			);
+			inputPaths = (
+				"${PODS_PODFILE_DIR_PATH}/Podfile.lock",
+				"${PODS_ROOT}/Manifest.lock",
+			);
+			name = "[CP] Check Pods Manifest.lock";
+			outputFileListPaths = (
+			);
+			outputPaths = (
+				"$(DERIVED_FILE_DIR)/Pods-MoviePilot-checkManifestLockResult.txt",
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "diff \"${PODS_PODFILE_DIR_PATH}/Podfile.lock\" \"${PODS_ROOT}/Manifest.lock\" > /dev/null\nif [ $? != 0 ] ; then\n    # print error to STDERR\n    echo \"error: The sandbox is not in sync with the Podfile.lock. Run 'pod install' or update your CocoaPods installation.\" >&2\n    exit 1\nfi\n# This output is used by Xcode 'outputs' to avoid re-running this script phase.\necho \"SUCCESS\" > \"${SCRIPT_OUTPUT_FILE_0}\"\n";
+			showEnvVarsInLog = 0;
+		};
+		CAA72844B0B2BF1374D74278 /* [CP] Copy Pods Resources */ = {
+			isa = PBXShellScriptBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputFileListPaths = (
+				"${PODS_ROOT}/Target Support Files/Pods-MoviePilot/Pods-MoviePilot-resources-${CONFIGURATION}-input-files.xcfilelist",
+			);
+			name = "[CP] Copy Pods Resources";
+			outputFileListPaths = (
+				"${PODS_ROOT}/Target Support Files/Pods-MoviePilot/Pods-MoviePilot-resources-${CONFIGURATION}-output-files.xcfilelist",
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "\"${PODS_ROOT}/Target Support Files/Pods-MoviePilot/Pods-MoviePilot-resources.sh\"\n";
+			showEnvVarsInLog = 0;
+		};
+/* End PBXShellScriptBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
 		50F552640E4558423E67956B /* Sources */ = {
@@ -749,6 +823,7 @@
 				AC07DD66FE7609C2E207A531 /* PluginNativeCapabilitiesService.swift in Sources */,
 				0C84D194ABE2A7346BAF979C /* PluginRemoteDiskCache.swift in Sources */,
 				583FB6CD9EF8B2E2AC490998 /* PluginRemoteRuntimeModels.swift in Sources */,
+				46E7B53838AC44AFDB00706A /* MPPluginLynxView.m in Sources */,
 				FA3F4B6F20008329F812EEEB /* PluginShellSchemeHandler.swift in Sources */,
 				A2064D5F490C78CF9AF2AD29 /* PluginWebViewPool.swift in Sources */,
 				D25729D75787FFE684BCE836 /* SceneDelegate.swift in Sources */,
@@ -869,6 +944,7 @@
 		};
 		309A3A57D7C691CAADAEBCC5 /* Release */ = {
 			isa = XCBuildConfiguration;
+			baseConfigurationReference = 65D67F918295E0325F6112C0 /* Pods-MoviePilot.release.xcconfig */;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_ENTITLEMENTS = MoviePilot/Resources/APNs.entitlements;
@@ -881,12 +957,14 @@
 				);
 				PRODUCT_BUNDLE_IDENTIFIER = com.moviepilot.app;
 				SDKROOT = iphoneos;
+				SWIFT_OBJC_BRIDGING_HEADER = MoviePilot/PluginWeb/MPPluginLynxView.h;
 				TARGETED_DEVICE_FAMILY = "1,2";
 			};
 			name = Release;
 		};
 		41BFDCE002403D2BAF5633EC /* Debug */ = {
 			isa = XCBuildConfiguration;
+			baseConfigurationReference = F8A85A1D51F42E4C007078BA /* Pods-MoviePilot.debug.xcconfig */;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_ENTITLEMENTS = MoviePilot/Resources/APNs.entitlements;
@@ -899,6 +977,7 @@
 				);
 				PRODUCT_BUNDLE_IDENTIFIER = com.moviepilot.app;
 				SDKROOT = iphoneos;
+				SWIFT_OBJC_BRIDGING_HEADER = MoviePilot/PluginWeb/MPPluginLynxView.h;
 				TARGETED_DEVICE_FAMILY = "1,2";
 			};
 			name = Debug;

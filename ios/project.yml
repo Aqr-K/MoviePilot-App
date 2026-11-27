@@ -38,6 +38,8 @@ targets:
       - path: MoviePilot/Resources/PluginShell
         type: folder
         buildPhase: resources
+      - path: ../shared/lynx-controls/assets/controls-v1.lynx.bundle
+        buildPhase: resources
       - path: NativeDesignSystem
     dependencies:
       - package: MoviePilotCore
@@ -55,6 +57,7 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.moviepilot.app
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        SWIFT_OBJC_BRIDGING_HEADER: MoviePilot/PluginWeb/MPPluginLynxView.h
         INFOPLIST_FILE: MoviePilot/Resources/Info.plist
         GENERATE_INFOPLIST_FILE: false
         CODE_SIGN_ENTITLEMENTS: MoviePilot/Resources/APNs.entitlements

@@ -61,6 +61,7 @@ import {
 } from '@moviepilot/design_system';
 import { CommunityMedal3DComponent } from '@moviepilot/medal_3d';
 import {
+  JsonPluginWebStyle,
   HarmonyVueChromeController,
   HarmonyPluginCapsuleManager,
   NativePluginDataPageView,
@@ -1090,10 +1091,24 @@ export struct HarmonyPluginsPage {
           .align(Alignment.Top)
           .width('100%')
           .layoutWeight(1)
+        } else if (this.forceWebView && !this.isDetectedVuePlugin()) {
+          JsonPluginWebStyle({
+            pluginId: this.activePlugin.id,
+            serverUrl: this.serverUrl,
+            authToken: MoviePilotRepository.shared().token,
+            userName: this.userName,
+            userAvatar: this.userAvatar,
+            isSuperuser: this.isSuperuser,
+            switchesToConfig: this.activePlugin.hasPage && this.detailTabIndex === 1,
+            chromeController: this.vueChromeController,
+            onChromeTitleChange: (t: string) => { this.chromeTitle = t; },
+            onChromeActionsChange: (acts: VueChromeAction[]) => { this.chromeActions = acts; },
+            onRequestDismiss: () => { this.closePluginDetail(); }
+          }).layoutWeight(1)
         } else if (this.activePlugin.hasPage && this.detailTabIndex === 0) {
           NativePluginDataPageView({
             pluginId: this.activePlugin.id,
-            documentJson: this.forceWebView ? '{"render_mode":"vue"}' : this.activePageDoc,
+            documentJson: this.activePageDoc,
             serverUrl: this.serverUrl,
             authToken: MoviePilotRepository.shared().token,
             userName: this.userName,
@@ -1113,7 +1128,7 @@ export struct HarmonyPluginsPage {
         } else {
           NativePluginHostView({
             pluginName: this.activePlugin.id,
-            documentJson: this.forceWebView ? '{"render_mode":"vue"}' : this.activeFormDoc,
+            documentJson: this.activeFormDoc,
             serverUrl: this.serverUrl,
             authToken: MoviePilotRepository.shared().token,
             userName: this.userName,

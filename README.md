@@ -62,6 +62,8 @@ cargo test --workspace
 
 ### 2. iOS（SwiftUI + Xcode）
 
+在 Xcode 中开发前运行 `pod install --project-directory=ios` 安装 Lynx，然后打开 `ios/MoviePilot.xcworkspace`。
+
 ```zsh
 # 运行 Swift 核心单元测试
 zsh tools/ios/test-core.sh

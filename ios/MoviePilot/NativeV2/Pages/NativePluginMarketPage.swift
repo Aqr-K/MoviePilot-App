@@ -72,7 +72,7 @@ struct NativePluginMarketPage: View {
 
   private struct VueSheetTarget: Identifiable {
     let plugin: NativeMarketPluginRecord
-    let surface: NativeVuePluginWebContainer.Surface
+    let surface: NativeVuePluginLynxContainer.Surface
     var id: String { "\(plugin.id)|\(surface == .config ? "config" : "data")" }
   }
 

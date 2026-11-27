@@ -129,6 +129,7 @@ export const DEFAULT_DISCOVER_MODULES: CustomModulePref[] = [
 export const DEFAULT_DASHBOARD_MODULES: CustomModulePref[] = [
   { id: 'medals', title: '社区勋章', enabled: true },
   { id: 'media_stats', title: '媒体库统计', enabled: true },
+  { id: 'plugin_widgets', title: '插件仪表盘', enabled: true },
   { id: 'storage', title: '存储空间', enabled: true },
   { id: 'downloader', title: '下载器', enabled: true },
   { id: 'memory', title: '内存占用', enabled: true },

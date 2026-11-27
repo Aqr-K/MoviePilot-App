@@ -33,10 +33,11 @@ if [[ ! -d "$source_packages_dir" ]]; then
 fi
 mkdir -p "$source_packages_dir"
 
+pod install --project-directory="$source_root/ios"
 xcodebuild -version
 # 使用真机 SDK；只保留待重签的推送和共享组声明，不注入个人团队。
 xcodebuild archive \
-  -project "$source_root/ios/MoviePilot.xcodeproj" \
+  -workspace "$source_root/ios/MoviePilot.xcworkspace" \
   -scheme MoviePilot \
   -configuration Release \
   -destination 'generic/platform=iOS' \

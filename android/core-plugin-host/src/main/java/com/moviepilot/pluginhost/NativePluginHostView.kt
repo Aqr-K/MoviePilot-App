@@ -89,7 +89,6 @@ import com.moviepilot.designsystem.NativeAdaptivePill
 import com.moviepilot.designsystem.NativeCardListSkeleton
 import com.moviepilot.designsystem.SkeletonCardStyle
 import com.moviepilot.pluginhost.runtime.AndroidPluginWebViewPool
-import com.moviepilot.pluginhost.runtime.LocalPluginShellWebView
 import com.moviepilot.pluginhost.runtime.PluginRemoteDiskCache
 import com.moviepilot.rustbridge.RustCoreBridge
 import kotlinx.coroutines.launch
@@ -124,20 +123,7 @@ fun clearIsolatedPluginWebViewSession(context: Context) {
     runCatching {
         WebStorage.getInstance().deleteAllData()
     }
-    val runOnMain = Runnable {
-        runCatching {
-            WebView(context.applicationContext).apply {
-                clearCache(true)
-                clearHistory()
-                destroy()
-            }
-        }
-    }
-    if (Looper.myLooper() == Looper.getMainLooper()) {
-        runOnMain.run()
-    } else {
-        Handler(Looper.getMainLooper()).post(runOnMain)
-    }
+
 }
 
 /** 插件 Vue 模块联邦隔离 WebView 启动配置（1:1 对齐 iOS `VuePluginLaunchConfig`）。 */
@@ -149,6 +135,7 @@ data class VuePluginSessionPayload(
     val avatar: String = "",
     val isSuperuser: Boolean = true,
     val originCookies: List<String> = emptyList(),
+    val repository: com.moviepilot.rustbridge.MoviePilotRepository? = null,
 )
 
 /**
@@ -210,9 +197,8 @@ fun NativePluginFormRenderer(
         }
     }
     var actionFeedback by remember(documentJson) { mutableStateOf<Pair<Boolean, String>?>(null) }
-    // Vue 模块联邦插件或无原生 Vuetify 表单字段时，直接无缝以隔离兼容网页模式打开，无需任何提示与二次点击
-    if (renderMode.equals("vue", ignoreCase = true) || fields.isEmpty()) {
-        IsolatedVuePluginWebView(
+    if (renderMode.equals("vue", ignoreCase = true)) {
+        VuePluginPage(
             pluginId = pluginId,
             session = vueSession,
             surface = VuePluginSurface.Config,
@@ -221,6 +207,10 @@ fun NativePluginFormRenderer(
         return
     }
 
+    if (fields.isEmpty()) {
+        Text("此插件没有可显示的配置项", modifier = modifier)
+        return
+    }
     val initialModel = remember(originalModelJson) {
         runCatching { json.parseToJsonElement(originalModelJson).safeObj() }.getOrNull() ?: JsonObject(emptyMap())
     }
@@ -570,6 +560,7 @@ fun NativePluginDataPageView(
     vueSession: VuePluginSessionPayload? = null,
     onTriggerAction: (suspend (api: String, method: String, paramsJson: String?) -> Pair<Boolean, String>)? = null,
     modifier: Modifier = Modifier,
+    vueEntry: String = "Page",
 ) {
     val colors = LocalMoviePilotColors.current
     val scope = rememberCoroutineScope()
@@ -599,12 +590,16 @@ fun NativePluginDataPageView(
     val nodes = parsed.second
 
     if (renderMode.equals("vue", ignoreCase = true) && vueSession != null && pluginId.isNotBlank()) {
-        IsolatedVuePluginWebView(
-            pluginId = pluginId,
-            session = vueSession,
-            surface = VuePluginSurface.DataPage,
-            modifier = modifier.fillMaxSize(),
-        )
+        VuePluginLynxView(pluginId, vueSession, VuePluginSurface.DataPage, null, modifier.fillMaxSize(), vueEntry)
+        return
+    }
+
+    val lynxPage = remember(parsed) {
+        if (renderMode == "vuetify") PluginLynxPage.from(nodes) else null
+    }
+    var lynxFailed by remember(lynxPage) { mutableStateOf(false) }
+    if (lynxPage != null && !lynxFailed) {
+        PluginLynxView(lynxPage, modifier.fillMaxSize()) { lynxFailed = true }
         return
     }
 
@@ -1293,13 +1288,18 @@ class VuePluginChromeController(defaultTitle: String) {
     }
 }
 
-/**
- * Android 端 `moviepilot.chrome` v1 + `sheets.v1` + `confirmations.v1` 协议宿主（1:1 复刻 iOS `NativeVuePluginChromeHost`）：
- * - 通过 `@JavascriptInterface` 向前端暴露 `window.MoviePilotNative`；
- * - 完成 `web.ready` → `host.configure` → `chrome.prepare` → `chrome.accepted` → `presentation.attach` 事务握手；
- * - 由 MoviePilot-Frontend 自动剥离网页原弹窗标题栏、关闭按钮、半透明渐变背景与悬浮球，
- *   并将标题与动作按钮无损投影至 Android 原生 Material 3 TopAppBar。
- */
+/** 从当前实例打开 Lynx 插件数据页。 */
+@Composable
+fun VuePluginPage(
+    pluginId: String,
+    session: VuePluginSessionPayload,
+    surface: VuePluginSurface = VuePluginSurface.DataPage,
+    onRequestExit: (() -> Unit)? = null,
+    modifier: Modifier = Modifier,
+) {
+    VuePluginLynxView(pluginId, session, surface, onRequestExit, modifier)
+}
+
 private class AndroidVuePluginChromeHost(
     private val allowedOrigin: String,
     private val controller: VuePluginChromeController?,
@@ -1710,56 +1710,9 @@ private class AndroidVuePluginChromeHost(
     }
 }
 
-/**
- * 1:1 对齐 iOS `NativeVuePluginWebView` + `NativeVuePluginChromeHost` 的受控隔离 Vue 模块联邦 WebView 容器：
- * - 首帧前向 `localStorage` 写入 Pinia `auth`/`user`/`MP_LOCALE`/`theme`/`moviepilot-theme-customizer` 实现零登录直达；
- * - 写入同源资源 Cookie 保障远程联邦 `remoteEntry.js` 与图片代理零 401；
- * - 注入 `window.MoviePilotNative` 传输门面与 `moviepilot.chrome` v1 协议宿主，由前端原生容器协议接管弹窗标题栏、
- *   操作按钮与关闭按钮，彻底剥离网页原弹窗标题栏、背景渐变/模糊与悬浮球，无缝融入 Android Material 3 纯净底色；
- * - 严格锁定同源导航，销毁时立即清空 Cookie 与 WebStorage。
- */
 @SuppressLint("SetJavaScriptEnabled")
 @Composable
-fun IsolatedVuePluginWebView(
-    pluginId: String,
-    session: VuePluginSessionPayload,
-    surface: VuePluginSurface = VuePluginSurface.DataPage,
-    chromeController: VuePluginChromeController? = null,
-    pluginHasPage: Boolean = false,
-    onLegacyFallbackChanged: ((Boolean) -> Unit)? = null,
-    onRequestExit: (() -> Unit)? = null,
-    modifier: Modifier = Modifier,
-) {
-    var fallbackToLegacy by remember(pluginId, surface) { mutableStateOf(false) }
-    if (!fallbackToLegacy) {
-        LocalPluginShellWebView(
-            pluginId = pluginId,
-            session = session,
-            surface = surface,
-            chromeController = chromeController,
-            pluginHasPage = pluginHasPage,
-            onFallbackToLegacy = {
-                fallbackToLegacy = true
-                onLegacyFallbackChanged?.invoke(true)
-            },
-            onRequestExit = onRequestExit,
-            modifier = modifier,
-        )
-        return
-    }
-    LegacyIsolatedVuePluginWebView(
-        pluginId = pluginId,
-        session = session,
-        surface = surface,
-        chromeController = chromeController,
-        pluginHasPage = pluginHasPage,
-        modifier = modifier,
-    )
-}
-
-@SuppressLint("SetJavaScriptEnabled")
-@Composable
-private fun LegacyIsolatedVuePluginWebView(
+fun JsonPluginWebStyle(
     pluginId: String,
     session: VuePluginSessionPayload,
     surface: VuePluginSurface = VuePluginSurface.DataPage,

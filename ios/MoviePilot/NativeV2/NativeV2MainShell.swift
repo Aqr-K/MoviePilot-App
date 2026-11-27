@@ -2,6 +2,7 @@ import CryptoKit
 import ImageIO
 import MoviePilotAPI
 import MoviePilotCore
+import MoviePilotPluginForms
 import MoviePilotSession
 import SwiftUI
 import UIKit
@@ -56,6 +57,7 @@ struct NativeV2MainShell<PluginDestination: View>: View {
     let id = UUID()
     let pluginID: String
     let surface: String?
+    let navKey: String?
   }
 
   @State private var showsAgentSheet = false
@@ -178,20 +180,19 @@ struct NativeV2MainShell<PluginDestination: View>: View {
       )
     }
     .sheet(item: $deepLinkPluginTarget) { target in
-      if target.surface?.lowercased() == "config" {
-        NativeVuePluginSheet(
-          session: session,
-          pluginID: target.pluginID,
-          pluginName: target.pluginID,
-          surface: .config,
-          pluginHasPage: true
-        )
+      if target.navKey == nil, target.surface?.lowercased() == "config",
+        let physicalTarget = try? PluginFormTarget(physicalID: target.pluginID) {
+        NavigationStack {
+          NativePluginLazyFormDestination(session: session,
+            plugin: NativeInstalledPlugin(target: physicalTarget, name: target.pluginID))
+        }
       } else {
         NavigationStack {
           NativePluginDataPageView(
             session: session,
             pluginID: target.pluginID,
-            pluginName: target.pluginID
+            pluginName: target.pluginID,
+            navKey: target.navKey
           )
         }
       }
@@ -1733,12 +1734,12 @@ struct NativeV2MainShell<PluginDestination: View>: View {
         morePath = [.pluginMarket]
       }
 
-    case .pluginDetail(let pluginID, let surface):
+    case .pluginDetail(let pluginID, let surface, let navKey):
       guard snapshot.user.isSuperuser else {
         routeHub.postBanner(t("仅管理员可访问插件中心。"))
         return
       }
-      deepLinkPluginTarget = DeepLinkPluginTarget(pluginID: pluginID, surface: surface)
+      deepLinkPluginTarget = DeepLinkPluginTarget(pluginID: pluginID, surface: surface, navKey: navKey)
 
     case .agent(let prompt):
       pendingAgentPrompt = prompt ?? ""

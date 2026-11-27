@@ -846,31 +846,13 @@ final class NativeV2EntryTests: XCTestCase {
     XCTAssertTrue(app.buttons["native-plugin-form-save"].isEnabled)
     app.navigationBars.buttons.firstMatch.tap()
 
-    // 联邦插件默认通过本地预热运行时直接拉取远程分片并挂载，不依赖 3000 前端端口。
-    let vuePlugin = app.descendants(matching: .any)[
-      "native-installed-card-SubscribeAssistantEnhanced"
-    ].firstMatch
+    let vuePlugin = app.descendants(matching: .any)["native-installed-card-SubscribeAssistantEnhanced"].firstMatch
     reveal(vuePlugin, app: app)
-    XCTAssertTrue(vuePlugin.waitForExistence(timeout: 12))
     tap(vuePlugin, app: app)
-    XCTAssertTrue(app.webViews.firstMatch.waitForExistence(timeout: 25))
-    XCTAssertTrue(
-      app.descendants(matching: .any)["native-vue-local-runtime-ready"].waitForExistence(
-        timeout: 25),
-      "Vue 联邦插件本地预热运行时必须完成远程分片加载并挂载。")
-    XCTAssertFalse(
-      app.buttons["native-vue-plugin-sheet-close"].exists,
-      "模块联邦插件自带退出按钮，App 不应重复渲染顶部关闭按钮。")
-    let webView = app.webViews.firstMatch
-    XCTAssertTrue(webView.exists)
-    let pluginCloseBtn = webView.buttons.matching(
-      NSPredicate(format: "label CONTAINS[c] %@ OR label == '×' OR label == '✕'", "关闭")
-    ).firstMatch
-    if pluginCloseBtn.waitForExistence(timeout: 5) {
-      pluginCloseBtn.tap()
-    } else {
-      webView.swipeDown(velocity: .fast)
-    }
+    XCTAssertEqual(app.webViews.count, 0)
+    let close = app.buttons["native-vue-plugin-sheet-close"]
+    XCTAssertTrue(close.waitForExistence(timeout: 10))
+    close.tap()
     XCTAssertTrue(app.scrollViews["native-plugin-market-scroll"].waitForExistence(timeout: 12))
   }
 
@@ -1619,6 +1601,24 @@ final class NativeV2EntryTests: XCTestCase {
     XCTAssertEqual(counts["unexpected"], [:])
   }
 
+  /// 通过插件市场加载前端示例 bundle，点击标题验证 Lynx 插件数据页能展开详情。
+  func testNativeLynxPluginDataPage() async throws {
+    let app = try await signInToNativeBusiness(mode: "lynx-page")
+    defer { app.terminate() }
+    openOverflowItem("native-overflow-plugin-market", app: app)
+    let card = app.descendants(matching: .any)["native-installed-card-DemoPlugin"].firstMatch
+    reveal(card, app: app)
+    XCTAssertTrue(card.waitForExistence(timeout: 15))
+    card.tap()
+    let title = app.descendants(matching: .any).matching(
+      NSPredicate(format: "label == %@", "展开同步详情")).firstMatch
+    XCTAssertTrue(title.waitForExistence(timeout: 15))
+    title.tap()
+    let details = app.descendants(matching: .any).matching(
+      NSPredicate(format: "label == %@", "已同步 12 项")).firstMatch
+    XCTAssertTrue(details.waitForExistence(timeout: 10))
+  }
+
   /// P2.3/P2.4：验证插件 Vuetify JSON 数据页原生图表/表格、Vue 远程插件门禁与仪表板插件卡片零 WebView。
   func testNativePluginDataPageChartsAndVueCompatGate() async throws {
     let app = try await signInToNativeBusiness()
@@ -1646,8 +1646,7 @@ final class NativeV2EntryTests: XCTestCase {
     reveal(vuePageBtn, app: app)
     XCTAssertTrue(vuePageBtn.waitForExistence(timeout: 10))
     tap(vuePageBtn, app: app)
-    XCTAssertTrue(app.buttons["native-plugin-open-compat"].waitForExistence(timeout: 10))
-    // 门禁要求：未点击显式打开按钮前，不能提前创建任何 WebView。
+    XCTAssertTrue(app.descendants(matching: .any)["增加"].firstMatch.waitForExistence(timeout: 15))
     XCTAssertEqual(app.webViews.count, 0)
 
     let counts = try await stats()
@@ -3545,13 +3544,19 @@ final class NativeV2EntryTests: XCTestCase {
 
   /// 大字/横屏通过滚动查找可触控控件，不使用坐标绕过被遮挡的按钮。
   private func tap(_ element: XCUIElement, app: XCUIApplication) {
+    // 固定导航控件位于内容滚动区域之外，滚动表单无法让它们更可见。
+    if element.exists && element.isHittable && element.identifier.hasPrefix("native-v2-tab-") {
+      element.tap()
+      return
+    }
     reveal(element, app: app)
     element.tap()
   }
 
   /// Form 延迟创建行且部分 SwiftUI 后代会误报 hittable，必须检查点击中心在可见区域内。
   private func reveal(_ element: XCUIElement, app: XCUIApplication) {
-    _ = element.waitForExistence(timeout: 2)
+    // 首屏可见控件直接复用命中与遮挡检查，避免为每次登录点击枚举整个业务页面树。
+    if element.waitForExistence(timeout: 2), visible(element, app: app, scroll: app) { return }
     // 键盘候选栏也是 CollectionView；正文继续取首个 Form，只有已打开选择弹层才取其末个 Form。
     let forms = app.collectionViews.allElementsBoundByIndex
     let cronMode = app.collectionViews["native-cron-mode-form"]
@@ -3576,7 +3581,7 @@ final class NativeV2EntryTests: XCTestCase {
       "native-resource-search-scroll", "native-history-scroll", "native-sites-scroll",
       "native-messages-scroll", "native-files-scroll", "native-workflows-scroll",
       "native-settings-scroll", "native-users-scroll",
-    ].compactMap { identifier in
+    ].lazy.compactMap { identifier in
       app.scrollViews.matching(identifier: identifier).allElementsBoundByIndex.last(where: {
         $0.isHittable
       })
@@ -3920,200 +3925,25 @@ final class NativeV2EntryTests: XCTestCase {
     }
   }
 
-  /// Route A 端到端真机视觉与桥接验收：
-  /// 1. 在完全无前端 HTML / 3000 端口的纯 API 夹具上，打开 Vue 联邦插件 `VueCompatDemo`；
-  /// 2. 校验 `mp-plugin://shell/` 本地预热运行时加载合成 ESM `remoteEntry.js`、Native Bridge 鉴权 API 代理与零令牌安全；
-  /// 3. 校验原生 Toast、原生 Alert 确认框与原生标题栏按钮桥接；
-  /// 4. 切换浅色模式二次打开，验证热池复用、磁盘缓存命中（`remoteEntry.js` 仅拉取 1 次）与深/浅双色透明原生背景视觉融合截图。
-  func testNativeVuePluginLocalRuntimeFusionAndBridge() async throws {
+  /// 使用真实 Vue 双产物验证共享 Lynx 控件渲染、点击和当前实例的保存。
+  func testNativeVuePluginLynxSave() async throws {
     let app = try await signInToNativeBusiness()
     defer { app.terminate() }
-
-    // 1. 进入设置页确认全局「Vue 插件兼容网页模式」总开关已移除（仅在个别插件不兼容报错时按需切换兼容容器）
-    openOverflowItem("native-more-settings-btn", viaTab: "更多", app: app)
-    if !app.scrollViews["native-settings-scroll"].waitForExistence(timeout: 6) {
-      let gear = app.buttons["native-more-settings-btn"]
-      if gear.waitForExistence(timeout: 6) {
-        tap(gear, app: app)
-      }
-    }
-    XCTAssertTrue(app.scrollViews["native-settings-scroll"].waitForExistence(timeout: 10))
-    let legacyRow = app.descendants(matching: .any)["native-settings-vue-legacy-mode"].firstMatch
-    XCTAssertFalse(legacyRow.exists)
-    capture("vue-runtime-01-settings-toggle")
-
-    // 清空上一次运行可能残留的本地插件分片缓存，保证本次首次打开从夹具拉取 1 次、二次打开严格命中磁盘缓存
-    let clearCacheRow = app.descendants(matching: .any)["native-settings-clear-cache"].firstMatch
-    if clearCacheRow.waitForExistence(timeout: 4) {
-      tap(clearCacheRow, app: app)
-      let clearAlert = app.alerts["清理本地缓存"]
-      if clearAlert.waitForExistence(timeout: 4) {
-        clearAlert.buttons["清理"].tap()
-        try await Task.sleep(nanoseconds: 400_000_000)
-      }
-    }
-
-    // 返回更多 -> 进入插件市场
-    if app.navigationBars.buttons.firstMatch.exists {
-      app.navigationBars.buttons.firstMatch.tap()
-    }
     openOverflowItem("native-overflow-plugin-market", app: app)
-    XCTAssertTrue(app.scrollViews["native-plugin-market-scroll"].waitForExistence(timeout: 10))
-
-    // 2. 点击 Vue 联邦插件卡片，触发本地预热运行时直接加载合成 ESM remoteEntry.js
-    let vueCard = app.descendants(matching: .any)["native-installed-card-VueCompatDemo"].firstMatch
-    reveal(vueCard, app: app)
-    XCTAssertTrue(vueCard.waitForExistence(timeout: 10))
-    tap(vueCard, app: app)
-
-    let readyContainer = app.descendants(matching: .any)["native-vue-local-runtime-ready"]
-      .firstMatch
-    XCTAssertTrue(readyContainer.waitForExistence(timeout: 20), "本地联邦运行时未在 20 秒内完成挂载")
-
-    // 3. 校验共享 Vue/Vuetify 渲染、Native Bridge 鉴权 API 代理以及零 localStorage.auth 暴露
-    let webView = app.webViews.firstMatch
-    XCTAssertTrue(webView.waitForExistence(timeout: 8))
-    XCTAssertTrue(
-      webView.staticTexts["合成联邦插件运行正常"].waitForExistence(timeout: 12),
-      "联邦组件标题未渲染"
-    )
-    let apiText = webView.staticTexts.matching(
-      NSPredicate(format: "label CONTAINS %@", "本地预热运行时直通成功 (v1.2.0)")
-    ).firstMatch
-    XCTAssertTrue(apiText.waitForExistence(timeout: 12), "Native Bridge api.request 未成功返回鉴权数据")
-    XCTAssertTrue(
-      webView.staticTexts["零令牌安全校验通过"].waitForExistence(timeout: 8),
-      "WebView 内发现不应存在的 auth 令牌"
-    )
-    // 等待 Layer 3 透明清洗与淡入动画稳定
-    try await Task.sleep(nanoseconds: 600_000_000)
-    capture("vue-runtime-02-dark-fusion")
-
-    // 4. 校验联邦插件不重复渲染 App 顶栏退出按钮，并支持插件自身顶部操作按钮
-    XCTAssertFalse(
-      app.buttons["native-vue-plugin-sheet-close"].exists,
-      "模块联邦插件自带退出按钮，App 不应重复渲染顶部关闭按钮"
-    )
-    let refreshAction = webView.buttons.matching(
-      NSPredicate(format: "label CONTAINS[c] %@", "刷新状态")
-    ).firstMatch
-    XCTAssertTrue(refreshAction.waitForExistence(timeout: 8), "联邦插件未展示内置「刷新状态」按钮")
-    refreshAction.tap()
-    XCTAssertTrue(
-      webView.staticTexts["刷新次数 1"].waitForExistence(timeout: 8),
-      "点击插件刷新动作后未更新刷新次数"
-    )
-
-    // 5. 校验原生 Toast 桥接（Vuetify VBtn 默认 uppercase，使用大小写不敏感匹配）
-    let toastBtn = webView.buttons.matching(
-      NSPredicate(format: "label CONTAINS[c] %@", "触发原生 Toast")
-    ).firstMatch
-    XCTAssertTrue(toastBtn.waitForExistence(timeout: 8))
-    toastBtn.tap()
-    let nativeToast = app.descendants(matching: .any)["native-vue-local-runtime-toast"].firstMatch
-    XCTAssertTrue(nativeToast.waitForExistence(timeout: 8), "原生 Toast 横幅未展示")
-    capture("vue-runtime-03-native-toast")
-
-    // 6. 校验原生 Alert 确认框桥接
-    let confirmBtn = webView.buttons.matching(
-      NSPredicate(format: "label CONTAINS[c] %@", "触发原生确认框")
-    ).firstMatch
-    XCTAssertTrue(confirmBtn.waitForExistence(timeout: 8))
-    confirmBtn.tap()
-    let nativeAlert = app.alerts["原生确认测试"]
-    XCTAssertTrue(nativeAlert.waitForExistence(timeout: 8), "原生确认框未弹出")
-    capture("vue-runtime-04-native-confirm")
-    nativeAlert.buttons["确定"].tap()
-    XCTAssertTrue(
-      webView.staticTexts["原生确认结果：已确认"].waitForExistence(timeout: 8),
-      "原生确认结果未回传至联邦插件"
-    )
-
-    // 6b. 校验全量原生能力桥接（能力发现、剪贴板读写、屏幕常亮、录音状态、原生内联音频 WAV 播放与停止）
-    let capsBtn = webView.buttons.matching(
-      NSPredicate(format: "label CONTAINS[c] %@", "自检原生音频与硬件能力")
-    ).firstMatch
-    XCTAssertTrue(capsBtn.waitForExistence(timeout: 8))
-    capsBtn.tap()
-    let capsPass = webView.staticTexts.matching(
-      NSPredicate(format: "label CONTAINS %@", "本地能力与音频播放自检通过")
-    ).firstMatch
-    XCTAssertTrue(capsPass.waitForExistence(timeout: 12), "原生音频与硬件能力自检未通过")
-    capture("vue-runtime-04b-native-capabilities")
-
-    // 6. 使用联邦插件自带退出按钮关闭弹窗 -> 切换浅色模式 -> 再次打开验证热池复用 + 磁盘缓存命中 + 浅色透明视觉融合
-    let closeBtn = webView.buttons.matching(
-      NSPredicate(format: "label CONTAINS[c] %@", "关闭插件")
-    ).firstMatch
-    XCTAssertTrue(closeBtn.waitForExistence(timeout: 8), "联邦插件自带退出按钮未展示")
-    closeBtn.tap()
-    try await Task.sleep(nanoseconds: 600_000_000)
-    if app.navigationBars.buttons.firstMatch.exists {
-      app.navigationBars.buttons.firstMatch.tap()
-    }
-
-    // 打开设置 -> 外观 -> 切换浅色
-    tabButton("更多", app: app).tap()
-    let settingsGear = app.buttons["native-more-settings-btn"]
-    XCTAssertTrue(settingsGear.waitForExistence(timeout: 8))
-    tap(settingsGear, app: app)
-    XCTAssertTrue(app.scrollViews["native-settings-scroll"].waitForExistence(timeout: 10))
-    let appearanceBtn = app.buttons["native-settings-hub-appearance"]
-    reveal(appearanceBtn, app: app)
-    XCTAssertTrue(appearanceBtn.waitForExistence(timeout: 8))
-    tap(appearanceBtn, app: app)
-    XCTAssertTrue(app.scrollViews["native-appearance-scroll"].waitForExistence(timeout: 10))
-    let lightModeBtn = app.buttons["native-appearance-mode-light"]
-    XCTAssertTrue(lightModeBtn.waitForExistence(timeout: 8))
-    lightModeBtn.tap()
-    try await Task.sleep(nanoseconds: 500_000_000)
-
-    // 返回插件市场，第二次打开 VueCompatDemo（应命中热池与磁盘缓存）
-    app.navigationBars.buttons.firstMatch.tap()
-    try await Task.sleep(nanoseconds: 400_000_000)
-    app.navigationBars.buttons.firstMatch.tap()
-    openOverflowItem("native-overflow-plugin-market", app: app)
-    XCTAssertTrue(app.scrollViews["native-plugin-market-scroll"].waitForExistence(timeout: 10))
-    let vueCardLight = app.descendants(matching: .any)["native-installed-card-VueCompatDemo"]
-      .firstMatch
-    reveal(vueCardLight, app: app)
-    XCTAssertTrue(vueCardLight.waitForExistence(timeout: 10))
-    tap(vueCardLight, app: app)
-    XCTAssertTrue(readyContainer.waitForExistence(timeout: 15), "浅色模式二次挂载失败")
-    XCTAssertTrue(webView.staticTexts["合成联邦插件运行正常"].waitForExistence(timeout: 10))
-    XCTAssertTrue(apiText.waitForExistence(timeout: 10))
-    try await Task.sleep(nanoseconds: 600_000_000)
-    capture("vue-runtime-05-light-fusion")
-
-    // 清理回深色模式
-    closeBtn.tap()
-    try await Task.sleep(nanoseconds: 400_000_000)
-    if app.navigationBars.buttons.firstMatch.exists {
-      app.navigationBars.buttons.firstMatch.tap()
-    }
-    tabButton("更多", app: app).tap()
-    if settingsGear.waitForExistence(timeout: 6) {
-      tap(settingsGear, app: app)
-      if app.scrollViews["native-settings-scroll"].waitForExistence(timeout: 8) {
-        reveal(appearanceBtn, app: app)
-        if appearanceBtn.waitForExistence(timeout: 6) {
-          tap(appearanceBtn, app: app)
-          let darkBtn = app.buttons["native-appearance-mode-dark"]
-          if darkBtn.waitForExistence(timeout: 6) { darkBtn.tap() }
-        }
-      }
-    }
-
-    // 7. 严格验证后端计数：零意外 404 请求，remoteEntry.js 二次打开严格命中磁盘缓存（仅拉取 1 次！）
+    let card = app.descendants(matching: .any)["native-installed-card-VueCompatDemo"].firstMatch
+    reveal(card, app: app)
+    XCTAssertTrue(card.waitForExistence(timeout: 15))
+    card.tap()
+    let increment = app.descendants(matching: .any)["增加"].firstMatch
+    XCTAssertTrue(increment.waitForExistence(timeout: 20))
+    increment.tap()
+    let save = app.descendants(matching: .any)["保存"].firstMatch
+    XCTAssertTrue(save.waitForExistence(timeout: 10))
+    save.tap()
+    XCTAssertTrue(app.staticTexts["配置已保存"].waitForExistence(timeout: 12))
+    XCTAssertEqual(app.webViews.count, 0)
     let counts = try await stats()
-    XCTAssertGreaterThanOrEqual(counts["a"]?["GET api/v1/plugin/remotes"] ?? 0, 2)
-    XCTAssertEqual(
-      counts["a"]?["GET api/v1/plugin/file/vuecompatdemo/dist/assets/remoteEntry.js"],
-      1,
-      "第二次打开同一版本联邦插件必须命中实例隔离磁盘缓存，不应重复回源下载 remoteEntry.js"
-    )
-    XCTAssertGreaterThanOrEqual(counts["a"]?["GET api/v1/plugin/VueCompatDemo/status"] ?? 0, 2)
-    XCTAssertEqual(counts["unexpected"], [:])
+    XCTAssertEqual(counts["a"]?["PUT api/v1/plugin/VueCompatDemo"], 1)
   }
 
   /// 画面只保留合成实例，明确作为运行验收而非尚未实现业务页的设计图。

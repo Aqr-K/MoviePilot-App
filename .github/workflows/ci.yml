@@ -30,8 +30,8 @@ jobs:
   ios:
     needs: ssot-and-rust
     runs-on: macos-26
-    # 冷构建、首次启动和六项交互回归分别占用时间，保留导出失败证据的余量。
-    timeout-minutes: 45
+    # 为 Lynx 源码冷构建和独立模拟器回归预留时间。
+    timeout-minutes: 100
     steps:
       - uses: actions/checkout@v7
       - name: Toolchain
@@ -40,10 +40,12 @@ jobs:
         run: zsh tools/ios/test-core.sh
       - name: Swift formatting check
         run: xcrun swift-format lint --strict ios/NativeDesignSystem/GeneratedTokens.swift
+      - name: Install Lynx iOS dependencies
+        run: pod install --project-directory=ios
       - name: Build WidgetKit extension
         run: >-
           xcodebuild build
-          -project ios/MoviePilot.xcodeproj
+          -workspace ios/MoviePilot.xcworkspace
           -scheme MoviePilotWidgets
           -destination 'generic/platform=iOS Simulator'
           -derivedDataPath DerivedData
@@ -51,11 +53,19 @@ jobs:
       - name: Build iOS simulator app
         run: >-
           xcodebuild build-for-testing
-          -project ios/MoviePilot.xcodeproj
+          -workspace ios/MoviePilot.xcworkspace
           -scheme MoviePilot
           -destination 'generic/platform=iOS Simulator'
           -derivedDataPath DerivedData
           CODE_SIGN_IDENTITY=- CODE_SIGNING_ALLOWED=YES
+      - name: 验证 iOS 上的 Lynx 插件数据页交互
+        timeout-minutes: 25
+        run: >-
+          python3 tools/ios/test-api-smoke.py
+          --derived-data DerivedData
+          --output-dir "${{ runner.temp }}/api-smoke-results/lynx"
+          --only-test testNativeLynxPluginDataPage
+          --only-test testNativeVuePluginLynxSave
       - name: Run API-only simulator smoke tests
         timeout-minutes: 30
         run: >-

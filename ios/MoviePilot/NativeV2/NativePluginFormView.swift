@@ -33,7 +33,7 @@ struct NativePluginLazyFormDestination: View {
 }
 
 /// JSON 配置的真实原生编辑页面，展示与保存验证使用完全相同的计划；
-/// 若插件为 Vue 远程组件模式（`renderMode == .vue`），自动在免登隔离 WebView 中直接呈现插件配置界面。
+/// 若插件为 Vue 远程组件模式（`renderMode == .vue`），加载 Lynx 插件数据页的 Config 入口。
 @MainActor
 struct NativePluginFormView: View {
   let plugin: NativeInstalledPlugin
@@ -68,12 +68,11 @@ struct NativePluginFormView: View {
     return ZStack {
       CinematicBackground()
       if isVuePlugin {
-        NativeVuePluginWebContainer(
+        NativeVuePluginLynxContainer(
           session: form.activeSession,
           pluginID: plugin.id,
           pluginName: plugin.name,
-          surface: .config,
-          pluginHasPage: plugin.hasPage
+          surface: .config
         )
         .ignoresSafeArea(edges: .bottom)
       } else {
@@ -204,7 +203,7 @@ struct NativePluginFormView: View {
     .navigationTitle(plugin.name)
     .navigationBarTitleDisplayMode(.inline)
     .nativeTopNavigationBar()
-    .toolbar(isVuePlugin ? .hidden : .visible, for: .navigationBar)
+    .toolbar(.visible, for: .navigationBar)
     .navigationBarBackButtonHidden(!isVuePlugin && (form.draft?.hasChanges == true || busy))
     .toolbar {
       if !isVuePlugin && (form.draft?.hasChanges == true || busy) {

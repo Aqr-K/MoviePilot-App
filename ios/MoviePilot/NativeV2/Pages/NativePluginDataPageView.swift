@@ -1,3 +1,4 @@
+import CryptoKit
 import Foundation
 import MoviePilotAPI
 import MoviePilotCore
@@ -15,8 +16,7 @@ struct NativePluginActionRequest: Sendable {
 }
 
 /// 原生插件数据页：直连 `GET /api/v1/plugin/page/{id}` 递归原生渲染 Vuetify JSON 节点与图表；
-/// 当插件声明 `render_mode == "vue"` 时，自动在免登隔离 WebView 中直接呈现纯插件内容（隐藏 Web 壳、自动注入会话令牌与资源 Cookie）。
-/// 与 Web 端数据弹窗一致，右上角提供「插件设置」入口；原生无法完整还原的自定义样式页面可切换到网页样式查看。
+/// Vue 插件通过同一实例的清单进入 Lynx 插件数据页。
 @MainActor
 struct NativePluginDataPageView: View {
   let session: NativeSession
@@ -25,6 +25,7 @@ struct NativePluginDataPageView: View {
   var navKey: String? = nil
 
   @State private var renderMode = "vuetify"
+  @State private var lynxPage: NativeLynxPage?
   @State private var nodes: [NativePluginJSONNode] = []
   @State private var isLoading = true
   @State private var loadFailed = false
@@ -40,13 +41,18 @@ struct NativePluginDataPageView: View {
     ZStack {
       CinematicBackground()
       if renderMode.lowercased() == "vue" {
-        NativeVuePluginWebContainer(
+        NativeVuePluginLynxContainer(
           session: session,
           pluginID: pluginID,
           pluginName: pluginName,
           surface: navKey.map { .appPage(navKey: $0) } ?? .dataPage
         )
         .ignoresSafeArea(edges: .bottom)
+      } else if let page = lynxPage {
+        NativeLynxPageView(page: page) {
+          if lynxPage?.id == page.id { lynxPage = nil }
+        }
+        .id(page.id)
       } else {
         ScrollView {
           VStack(alignment: .leading, spacing: 14) {
@@ -125,7 +131,7 @@ struct NativePluginDataPageView: View {
     .navigationTitle(pluginName)
     .navigationBarTitleDisplayMode(.inline)
     .nativeTopNavigationBar()
-    .toolbar(renderMode.lowercased() == "vue" ? .hidden : .visible, for: .navigationBar)
+    .toolbar(.visible, for: .navigationBar)
     .toolbar {
       if navKey == nil, renderMode.lowercased() != "vue" {
         ToolbarItem(placement: .topBarTrailing) {
@@ -210,13 +216,14 @@ struct NativePluginDataPageView: View {
     loadFailed = false
     defer { isLoading = false }
     do {
-      let endpoint = try APIEndpoint(path: ["plugin", "page", pluginID])
+      let endpoint = try APIEndpoint(path: ["plugin", "page", pluginID], responseContract: .payload)
       let envelope = try await session.request(
         endpoint, as: NativePluginPageEnvelope.self,
         requiring: PermissionRequirement(category: .admin)
       ).value
       try Task.checkCancellation()
       renderMode = envelope.renderMode ?? "vuetify"
+      lynxPage = renderMode == "vuetify" ? NativeLynxPage(nodes: envelope.page ?? []) : nil
       if renderMode.lowercased() != "vue" {
         var budget = 8000
         nodes = NativePluginJSONNode.parseArray(envelope.page ?? [], depth: 0, budget: &budget)
@@ -1251,16 +1258,13 @@ final class NativeVueSheetBridge: ObservableObject {
   }
 }
 
-/// V1 风格原生 Modal Sheet 容器：专用于 `render_mode == "vue"` 的插件数据页 / 配置弹窗，
-/// 以及原生无法完整呈现的 JSON 插件兼容视图。
-/// 模块联邦插件自带顶部栏与退出按钮，默认不再重复渲染宿主导航栏与关闭按钮；
-/// 传统 JSON 插件切换兼容网页样式或回退旧版网页壳时，继续由宿主展示导航栏与关闭按钮。
+/// Vue 入口加载 Lynx 插件数据页，JSON 插件可手动打开其网页样式。
 @MainActor
 struct NativeVuePluginSheet: View {
   let session: NativeSession
   let pluginID: String
   let pluginName: String
-  let surface: NativeVuePluginWebContainer.Surface
+  let surface: NativeVuePluginLynxContainer.Surface
   /// 插件是否带详情页：配置入口需先经由详情弹窗的设置按钮切换。
   let pluginHasPage: Bool
   /// 是否为自带退出按钮的模块联邦组件插件（传统插件兼容网页视图传 `false`）。
@@ -1268,13 +1272,12 @@ struct NativeVuePluginSheet: View {
 
   @Environment(\.dismiss) private var dismiss
   @StateObject private var bridge: NativeVueSheetBridge
-  @State private var usesLegacyFallback = false
 
   init(
     session: NativeSession,
     pluginID: String,
     pluginName: String,
-    surface: NativeVuePluginWebContainer.Surface,
+    surface: NativeVuePluginLynxContainer.Surface,
     pluginHasPage: Bool = true,
     isFederationPlugin: Bool = true
   ) {
@@ -1287,21 +1290,19 @@ struct NativeVuePluginSheet: View {
     _bridge = StateObject(wrappedValue: NativeVueSheetBridge(defaultTitle: pluginName))
   }
 
-  private var hidesAppNavigationBar: Bool {
-    isFederationPlugin && !usesLegacyFallback
-  }
 
   @ViewBuilder
-  private var webContainerView: some View {
-    NativeVuePluginWebContainer(
-      session: session,
-      pluginID: pluginID,
-      pluginName: pluginName,
-      surface: surface,
-      sheetBridge: bridge,
-      pluginHasPage: pluginHasPage,
-      onFallbackToLegacyChanged: { usesLegacyFallback = $0 }
-    )
+  private var content: some View {
+    if isFederationPlugin {
+      NativeVuePluginLynxContainer(session: session, pluginID: pluginID, pluginName: pluginName, surface: surface)
+    } else {
+      NativeJSONPluginWebStyle(session: session, pluginID: pluginID, pluginName: pluginName,
+        surface: surface, sheetBridge: bridge, pluginHasPage: pluginHasPage)
+    }
+  }
+
+  private var containerView: some View {
+    content
     .alert(
       bridge.confirmation?.title ?? "",
       isPresented: Binding(
@@ -1326,11 +1327,8 @@ struct NativeVuePluginSheet: View {
 
   var body: some View {
     Group {
-      if hidesAppNavigationBar {
-        webContainerView
-      } else {
-        NavigationStack {
-          webContainerView
+      NavigationStack {
+          containerView
             .navigationTitle(bridge.title.isEmpty ? pluginName : bridge.title)
             .navigationBarTitleDisplayMode(.inline)
             .toolbarBackground(.visible, for: .navigationBar)
@@ -1366,11 +1364,10 @@ struct NativeVuePluginSheet: View {
                 .accessibilityIdentifier("native-vue-plugin-sheet-close")
               }
             }
-        }
       }
     }
     .presentationDetents([.large])
-    .presentationDragIndicator(hidesAppNavigationBar ? .hidden : .visible)
+    .presentationDragIndicator(.visible)
     .onChange(of: bridge.shouldDismiss) { closed in
       if closed { dismiss() }
     }
@@ -1378,13 +1375,9 @@ struct NativeVuePluginSheet: View {
   }
 }
 
-/// 免登自动渲染的 Vue 远程插件容器：
-/// 1. 首帧前向同源 `localStorage` 写入 Pinia `auth` / `user` 会话、界面语言与主题皮肤（彻底免登）；
-/// 2. 向非持久化 `WKHTTPCookieStore` 写入当前实例资源 Cookie，确保远程联邦脚本与图片代理直通；
-/// 3. Sheet 模式下注入 `MoviePilotNative` 传输门面，与前端完成 `moviepilot.chrome` v1 + `sheets.v1` 协商，
-///    由前端自身隔离当前插件弹窗并声明标题/按钮，原生只承载导航栏，不再扫描或改写业务 DOM。
+/// 按版本化清单挂载 Vue 插件的原生 Lynx 宿主。
 @MainActor
-struct NativeVuePluginWebContainer: View {
+struct NativeVuePluginLynxContainer: View {
   enum Surface: Equatable {
     case dataPage
     case config
@@ -1395,42 +1388,177 @@ struct NativeVuePluginWebContainer: View {
   let pluginID: String
   let pluginName: String
   let surface: Surface
-  let sheetBridge: NativeVueSheetBridge?
-  let pluginHasPage: Bool
-  let onFallbackToLegacyChanged: ((Bool) -> Void)?
-  /// 必须订阅 Sheet 协议状态：前端确认接管（`isReady`）或失败后才会重新计算加载层，
-  /// 只持有普通引用时 SwiftUI 不会刷新本视图，WebView 会一直停在透明加载态。
-  @ObservedObject private var observedBridge: NativeVueSheetBridge
+  let entryOverride: String?
 
-  init(
-    session: NativeSession,
-    pluginID: String,
-    pluginName: String,
-    surface: Surface,
-    sheetBridge: NativeVueSheetBridge? = nil,
-    pluginHasPage: Bool = true,
-    onFallbackToLegacyChanged: ((Bool) -> Void)? = nil
-  ) {
+  init(session: NativeSession, pluginID: String, pluginName: String, surface: Surface, entryOverride: String? = nil) {
     self.session = session
     self.pluginID = pluginID
     self.pluginName = pluginName
     self.surface = surface
-    self.sheetBridge = sheetBridge
-    self.pluginHasPage = pluginHasPage
-    self.onFallbackToLegacyChanged = onFallbackToLegacyChanged
-    _observedBridge = ObservedObject(wrappedValue: sheetBridge ?? NativeVueSheetBridge.detached)
+    self.entryOverride = entryOverride
   }
 
+  @State private var bundle: VuePluginBundle?
+  @State private var feedback = ""
+  @State private var selectedEntry: String?
+  @State private var selectedNav: String?
+  @Environment(\.dismiss) private var dismiss
+
+  private var target: (String, String?) {
+    if let selectedNav { return ("AppPage", selectedNav) }
+    if let selectedEntry { return (selectedEntry, nil) }
+    if let entryOverride { return (entryOverride, nil) }
+    switch surface {
+    case .config: return ("Config", nil)
+    case .dataPage: return ("Page", nil)
+    case .appPage(let key): return ("AppPage", key.isEmpty ? nil : key)
+    }
+  }
+
+  var body: some View {
+    VStack {
+      if !feedback.isEmpty { Text(feedback) }
+      if let bundle {
+        if !bundle.online { Text("离线模式，配置暂时无法保存") }
+        VuePluginSurfaceView(bundle: bundle, action: handle) {
+          feedback = "Lynx 插件数据页加载失败"
+        }
+        .id(bundle.id)
+      } else if feedback.isEmpty { ProgressView() }
+    }
+    .task(id: [session.scope.generation.uuidString, pluginID, target.0, target.1 ?? ""]) {
+      bundle = nil
+      feedback = ""
+      do {
+        let loaded = try await loadPage()
+        try Task.checkCancellation()
+        bundle = loaded
+      } catch is CancellationError { return }
+      catch APIError.notFound { feedback = "此插件缺少 Lynx 插件数据页安装包" }
+      catch { if !Task.isCancelled { feedback = error.localizedDescription } }
+    }
+  }
+
+  private func handle(_ action: String, _ payload: String) {
+    switch action {
+    case "close": dismiss()
+    case "switch":
+      selectedEntry = target.0 == "Config" ? "Page" : "Config"
+      selectedNav = nil
+    case "navigate": selectedNav = try? JSONDecoder().decode(String.self, from: Data(payload.utf8))
+    case "save":
+      guard bundle?.online == true,
+        (try? JSONDecoder().decode([String: JSONValue].self, from: Data(payload.utf8))) != nil
+      else { return }
+      Task {
+        do {
+          let endpoint = try APIEndpoint(path: ["plugin", pluginID], method: .put, body: Data(payload.utf8))
+          try await session.perform(endpoint, requiring: PermissionRequirement(category: .admin))
+          feedback = "配置已保存"
+        } catch { feedback = "保存失败" }
+      }
+    default: break
+    }
+  }
+
+  private func loadPage() async throws -> VuePluginBundle {
+    let scope = session.instance.address.url.absoluteString + "#lynx-user-" + String(describing: session.scope.userID)
+    let cache = PluginRemoteDiskCache.shared
+    func read(_ name: String) async -> Data? {
+      await cache.read(instanceOrigin: scope, pluginId: pluginID, versionTag: "1", assetRelPath: name)?.data
+    }
+    func write(_ name: String, _ data: Data) async {
+      await cache.write(data: data, contentType: "application/octet-stream", instanceOrigin: scope, pluginId: pluginID, versionTag: "1", assetRelPath: name)
+    }
+    func fetch(_ name: String) async throws -> Data {
+      let endpoint = try APIEndpoint(path: ["plugin", "file", pluginID, "dist", "lynx", name], responseContract: .payload)
+      return try await session.requestResourcePayload(endpoint, requiring: PermissionRequirement(category: .admin)).value
+    }
+    let manifestBytes: Data
+    do { manifestBytes = try await fetch("manifest.json") }
+    catch let error as APIError where error == .unavailable || error == .timedOut {
+      guard let cached = await read("manifest.json") else { throw error }
+      manifestBytes = cached
+    }
+    let manifest = try JSONDecoder().decode(VuePluginManifest.self, from: manifestBytes)
+    guard manifest.version == 1, manifest.controls == 1 else {
+      throw VuePluginLoadError("请升级 App 以加载此插件的 Lynx 控件")
+    }
+    let entry = target.1.flatMap { manifest.navKeys[$0] } ?? (target.1 == nil ? target.0 : "")
+    guard manifest.entries.contains(entry) else { throw VuePluginLoadError("插件清单缺少入口 " + (target.1 ?? target.0)) }
+    guard manifest.sha256.range(of: "^[a-f0-9]{64}$", options: .regularExpression) != nil,
+      manifest.file == manifest.sha256 + ".lynx.bundle" else { throw APIError.invalidResponse }
+    func valid(_ bytes: Data) -> Bool {
+      SHA256.hash(data: bytes).map { String(format: "%02x", $0) }.joined() == manifest.sha256
+    }
+    let bytes: Data
+    if let cached = await read(manifest.file), valid(cached) { bytes = cached }
+    else {
+      bytes = try await fetch(manifest.file)
+      guard valid(bytes) else { throw VuePluginLoadError("插件资源校验失败") }
+      await write(manifest.file, bytes)
+    }
+    await write("manifest.json", manifestBytes)
+    var config: [String: JSONValue] = [:]
+    var online = true
+    do {
+      let endpoint = try APIEndpoint(path: ["plugin", pluginID], responseContract: .payload)
+      config = try await session.request(endpoint, as: [String: JSONValue].self, requiring: PermissionRequirement(category: .admin)).value
+    } catch let error as APIError where error == .unavailable || error == .timedOut { online = false }
+    let url = "moviepilot://plugin/" + manifest.file
+    let data: [String: JSONValue] = ["entry": .string(entry), "bundleUrl": .string(url), "initialConfig": .object(config)]
+    guard let hostURL = Bundle.main.url(forResource: "controls-v1.lynx", withExtension: "bundle") else { throw VuePluginLoadError("App 缺少 Lynx 控件包") }
+    return try VuePluginBundle(host: Data(contentsOf: hostURL), bytes: bytes, url: url, initialJSON: String(decoding: JSONEncoder().encode(data), as: UTF8.self), online: online)
+  }
+}
+
+private struct VuePluginManifest: Decodable {
+  let version: Int
+  let controls: Int
+  let file: String
+  let sha256: String
+  let entries: [String]
+  let navKeys: [String: String]
+}
+
+private struct VuePluginLoadError: LocalizedError {
+  let errorDescription: String?
+  init(_ message: String) { errorDescription = message }
+}
+
+private struct VuePluginBundle: Identifiable {
+  let id = UUID()
+  let host: Data
+  let bytes: Data
+  let url: String
+  let initialJSON: String
+  let online: Bool
+}
+
+private struct VuePluginSurfaceView: UIViewRepresentable {
+  let bundle: VuePluginBundle
+  let action: (String, String) -> Void
+  let onFailure: () -> Void
+  func makeUIView(context: Context) -> MPPluginLynxView {
+    MPPluginLynxView(host: bundle.host, page: bundle.bytes, url: bundle.url, initialJSON: bundle.initialJSON, action: action, onFailure: onFailure)
+  }
+  func updateUIView(_ view: MPPluginLynxView, context: Context) {}
+}
+
+/// JSON 插件的手动网页样式入口。
+@MainActor
+private struct NativeJSONPluginWebStyle: View {
+  let session: NativeSession
+  let pluginID: String
+  let pluginName: String
+  let surface: NativeVuePluginLynxContainer.Surface
+  let sheetBridge: NativeVueSheetBridge?
+  let pluginHasPage: Bool
   @Environment(\.colorScheme) private var colorScheme
   @ObservedObject private var appearance = NativeAppearanceStore.shared
-  @State private var fallbackToLegacy = false
   @State private var launchConfig: VuePluginLaunchConfig?
   @State private var isWebLoading = true
   @State private var loadError: String?
-
-  private var prefersLocalRuntime: Bool {
-    !fallbackToLegacy
-  }
 
   private var showsLoader: Bool {
     if let sheetBridge {
@@ -1440,25 +1568,6 @@ struct NativeVuePluginWebContainer: View {
   }
 
   var body: some View {
-    if prefersLocalRuntime {
-      NativePluginLocalRuntimeView(
-        session: session,
-        pluginID: pluginID,
-        pluginName: pluginName,
-        surface: surface,
-        sheetBridge: sheetBridge,
-        pluginHasPage: pluginHasPage,
-        onFallbackToLegacy: {
-          fallbackToLegacy = true
-          onFallbackToLegacyChanged?(true)
-        }
-      )
-    } else {
-      legacyWebBody
-    }
-  }
-
-  private var legacyWebBody: some View {
     ZStack {
       CinematicBackground()
       if let launchConfig {
@@ -1721,7 +1830,7 @@ private struct VuePluginLaunchConfig: Equatable {
   let preferDark: Bool
   let accentHex: String
   let locale: String
-  let surface: NativeVuePluginWebContainer.Surface
+  let surface: NativeVuePluginLynxContainer.Surface
   /// 配置入口且插件带详情页：前端深链先打开详情弹窗，需要切换到配置弹窗后再接管。
   let switchesToConfig: Bool
   /// 插件所在的文件夹名（若已归入插件文件夹）。
@@ -2663,6 +2772,36 @@ final class NativeVuePluginChromeHost: NSObject, WKNavigationDelegate, WKScriptM
   }
 }
 
+private struct NativeLynxPage: Identifiable {
+  let id = UUID()
+  let bytes: Data
+  let initialJSON: String
+
+  init?(nodes: [JSONValue]) {
+    guard nodes.count == 1, let descriptor = nodes[0].objectValue?["lynx"]?.objectValue,
+      descriptor["version"] == .number(1),
+      let encoded = descriptor["bundle"]?.stringValue, encoded.utf8.count <= 1_398_104,
+      let data = Data(base64Encoded: encoded), (1...1_048_576).contains(data.count),
+      case .object(let initialData) = descriptor["initialData"] ?? .object([:]),
+      let json = try? JSONEncoder().encode(initialData)
+    else { return nil }
+    bytes = data
+    initialJSON = String(decoding: json, as: UTF8.self)
+  }
+}
+
+/// 由 SwiftUI 管理原生 Lynx 视图的生命周期。
+private struct NativeLynxPageView: UIViewRepresentable {
+  let page: NativeLynxPage
+  let onFailure: () -> Void
+
+  func makeUIView(context: Context) -> MPPluginLynxView {
+    MPPluginLynxView(template: page.bytes, initialJSON: page.initialJSON, onFailure: onFailure)
+  }
+
+  func updateUIView(_ view: MPPluginLynxView, context: Context) {}
+}
+
 /// `GET /api/v1/plugin/page/{id}` 响应结构。
 private struct NativePluginPageEnvelope: Decodable, Sendable {
   let renderMode: String?
@@ -2670,7 +2809,21 @@ private struct NativePluginPageEnvelope: Decodable, Sendable {
 
   private enum CodingKeys: String, CodingKey {
     case renderMode = "render_mode"
-    case page
+    case page, success, data
+  }
+
+  /// V3 端点直接返回页面，部分实例用标准 data 信封包裹同一文档。
+  init(from decoder: Decoder) throws {
+    let outer = try decoder.container(keyedBy: CodingKeys.self)
+    let document: KeyedDecodingContainer<CodingKeys>
+    if outer.contains(.success) {
+      guard try outer.decode(Bool.self, forKey: .success) else { throw APIError.businessFailure }
+      document = try outer.nestedContainer(keyedBy: CodingKeys.self, forKey: .data)
+    } else {
+      document = outer
+    }
+    renderMode = try document.decodeIfPresent(String.self, forKey: .renderMode)
+    page = try document.decodeIfPresent([JSONValue].self, forKey: .page)
   }
 }
 

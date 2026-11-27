@@ -217,7 +217,7 @@ sealed interface AppRoute {
     data object ChannelAuthorization : AppRoute
     data object PlaybackSettings : AppRoute
     data class Plugins(val installedOnly: Boolean = true) : AppRoute
-    data class PluginDetail(val plugin: PluginItemDto, val openConfigFirst: Boolean = false) : AppRoute
+    data class PluginDetail(val plugin: PluginItemDto, val openConfigFirst: Boolean = false, val navKey: String? = null) : AppRoute
     data class Diagnostics(val tab: String = "词表") : AppRoute
     data class Agent(val prompt: String = "") : AppRoute
     data object Appearance : AppRoute
@@ -369,13 +369,6 @@ fun MoviePilotRootShell(
     }
 
     val activeInstanceUrl = currentActiveInstanceUrl()
-
-    // 登录后空闲 1.5s 自动预热 1 个本地联邦插件运行时壳，做到点击 Vue 插件零冷启动延迟
-    LaunchedEffect(activeInstanceUrl) {
-        if (activeInstanceUrl.isNotBlank()) {
-            AndroidPluginWebViewPool.scheduleIdlePrewarm(context, 1500L)
-        }
-    }
 
     // 启动时清扫上次异常退出遗留的远程存储播放临时缓存文件
     LaunchedEffect(Unit) {
@@ -1301,6 +1294,7 @@ fun MoviePilotRootShell(
                                 AppRoute.PluginDetail(
                                     plugin = pluginItem,
                                     openConfigFirst = surf == "config",
+                                    navKey = obj["nav_key"]?.jsonPrimitive?.content,
                                 ),
                                 MainTab.Workspace,
                             )
@@ -1749,6 +1743,7 @@ fun MoviePilotRootShell(
                                                     plugin = route.plugin,
                                                     repository = repository,
                                                     openConfigFirst = route.openConfigFirst,
+                                                    navKey = route.navKey,
                                                     onBack = ::popRoute,
                                                 )
                                                 is AppRoute.Diagnostics -> ShortcutsDiagnosticsScreen(
@@ -1813,6 +1808,7 @@ fun MoviePilotRootShell(
                                         renderMode = "vue",
                                     ),
                                     openConfigFirst = parked.surface == VuePluginSurface.Config,
+                                    navKey = (parked.surface as? VuePluginSurface.AppPage)?.navKey,
                                 ),
                                 MainTab.Workspace,
                             )
@@ -1848,6 +1844,7 @@ fun MoviePilotRootShell(
                                             renderMode = "vue",
                                         ),
                                         openConfigFirst = minimizedPluginSession.surface == VuePluginSurface.Config,
+                                    navKey = (minimizedPluginSession.surface as? VuePluginSurface.AppPage)?.navKey,
                                     ),
                                     MainTab.Workspace,
                                 )

@@ -539,7 +539,7 @@ final class MinimizedPluginSession: Identifiable {
   let id: String
   let pluginID: String
   let pluginName: String
-  let surface: NativeVuePluginWebContainer.Surface
+  let surface: NativeVuePluginLynxContainer.Surface
   let pluginHasPage: Bool
   let serverURL: URL
   let slot: PooledPluginWebView
@@ -548,7 +548,7 @@ final class MinimizedPluginSession: Identifiable {
   init(
     pluginID: String,
     pluginName: String,
-    surface: NativeVuePluginWebContainer.Surface,
+    surface: NativeVuePluginLynxContainer.Surface,
     pluginHasPage: Bool,
     serverURL: URL,
     slot: PooledPluginWebView,

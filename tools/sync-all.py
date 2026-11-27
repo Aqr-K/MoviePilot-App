@@ -28,6 +28,14 @@ def sync_all(root: Path = ROOT, check: bool = False) -> list[str]:
     drifted.extend(
         _load("sync_plugin_shell", "sync-plugin-shell.py").sync_plugin_shell(root, check=check)
     )
+    # Android 与 iOS 直接引用共享文件，鸿蒙需要打入 entry 模块的 rawfile。
+    controls = root / "shared/lynx-controls/assets/controls-v1.lynx.bundle"
+    harmony = root / "harmony/entry/src/main/resources/rawfile" / controls.name
+    if controls.exists() and (not harmony.exists() or controls.read_bytes() != harmony.read_bytes()):
+        drifted.append(str(harmony.relative_to(root)))
+        if not check:
+            harmony.parent.mkdir(parents=True, exist_ok=True)
+            harmony.write_bytes(controls.read_bytes())
     drifted.extend(_load("sync_version", "sync-version.py").sync_version(root, check=check))
     return drifted
 

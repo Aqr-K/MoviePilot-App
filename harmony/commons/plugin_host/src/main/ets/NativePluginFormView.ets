@@ -1,6 +1,7 @@
 import { webview } from '@kit.ArkWeb';
-import { HarmonyLocalPluginShellView } from './runtime/HarmonyLocalPluginShellView';
-import { HarmonyPluginHeaderAction } from './runtime/HarmonyPluginHostBridgeV2';
+import { util } from '@kit.ArkTS';
+import { LynxError, LynxView, LynxViewClient, MetaData, TemplateData } from '@lynx/lynx';
+import { VuePluginLynxView } from './runtime/VuePluginLynxView';
 import { RustCoreBridge, MpRemoteImage } from '@moviepilot/core_rust_bridge';
 import {
   CinematicPanel,
@@ -98,6 +99,14 @@ class HarmonyChromeBridgeProxy {
   postMessage(rawJson: string): void {
     this.handler(rawJson);
   }
+}
+
+function jsEscape(raw: string): string {
+  return raw
+    .replace(/\\/g, '\\\\')
+    .replace(/'/g, "\\'")
+    .replace(/\r/g, '')
+    .replace(/\n/g, '\\n');
 }
 
 function asObj(v: Object | null | undefined): Record<string, Object> | null {
@@ -560,25 +569,30 @@ function extractDataBlocks(nodes: Object[], out: PluginDataBlock[], serverUrl: s
   }
 }
 
-function jsEscape(raw: string): string {
-  return raw
-    .replace(/\\/g, '\\\\')
-    .replace(/'/g, "\\'")
-    .replace(/\r/g, '')
-    .replace(/\n/g, '\\n');
-}
-
 /**
  * 鸿蒙原生 Vuetify 插件数据页渲染器（消费 `/api/v1/plugin/page/{id}`）：
  * 支持结构化 KPI 指标网格、表格、图片、聚合卡片与告警块；若为 Vue 联邦插件则无缝切入隔离容器。
  */
+class PluginLynxClient extends LynxViewClient {
+  private failed: () => void;
+
+  constructor(failed: () => void) {
+    super();
+    this.failed = failed;
+  }
+
+  onReceivedError(error: LynxError): void {
+    if (error.isFatal()) { this.failed(); }
+  }
+}
+
 @Component
 export struct NativePluginDataPageView {
   @StorageLink(HarmonyAppearanceStore.KEY_IS_DARK) isDark: boolean = true;
   @StorageLink(HarmonyAppearanceStore.KEY_ACCENT_HEX) accentHex: string = '#317AF7';
   @StorageLink(HarmonyAppearanceStore.KEY_WINDOW_WIDTH_VP) windowWidthVp: number = 412;
   @Prop pluginId: string = '';
-  @Prop documentJson: string = '{}';
+  @Prop @Watch('loadPage') documentJson: string = '{}';
   @Prop serverUrl: string = '';
   @Prop authToken: string = '';
   @Prop userName: string = 'admin';
@@ -593,12 +607,40 @@ export struct NativePluginDataPageView {
   @State private renderMode: string = 'vuetify';
   @State private blocks: PluginDataBlock[] = [];
 
-  aboutToAppear(): void {
+  @State private lynxBuffer: ArrayBuffer | undefined = undefined;
+  private lynxData: MetaData = new MetaData();
+  private lynxClients: LynxViewClient[] = [];
+
+  aboutToAppear(): void { this.loadPage(); }
+
+  private loadPage(): void {
+    this.lynxBuffer = undefined;
+    this.blocks = [];
     const unwrapped = unwrapV3Envelope(this.documentJson);
     const mode = readStr(unwrapped, 'render_mode', 'vuetify').toLowerCase();
     this.renderMode = mode;
     if (mode !== 'vue' && unwrapped) {
       const pageNodes = asList(unwrapped['page']);
+      const root = pageNodes.length === 1 ? asObj(pageNodes[0]) : null;
+      const descriptor = root ? asObj(root['lynx']) : null;
+      if (mode === 'vuetify' && descriptor && descriptor['version'] === 1) {
+        const encoded = descriptor['bundle'];
+        const initial = descriptor['initialData'];
+        if (typeof encoded === 'string' && encoded.length > 0 && encoded.length <= 1398104 &&
+          (initial === undefined || asObj(initial) !== null)) {
+          try {
+            const bytes = new util.Base64Helper().decodeSync(encoded);
+            if (bytes.byteLength > 0 && bytes.byteLength <= 1048576) {
+              const buffer = bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength);
+              this.lynxData = new MetaData(new TemplateData(initial ? JSON.stringify(initial) : '{}'));
+              this.lynxClients = [new PluginLynxClient(() => {
+                if (this.lynxBuffer === buffer) { this.lynxBuffer = undefined; }
+              })];
+              this.lynxBuffer = buffer;
+            }
+          } catch { /* 继续渲染插件提供的普通页面内容。 */ }
+        }
+      }
       const parsed: PluginDataBlock[] = [];
       extractDataBlocks(pageNodes, parsed, this.serverUrl);
       this.blocks = parsed;
@@ -620,21 +662,14 @@ export struct NativePluginDataPageView {
   }
 
   build() {
-    if (this.renderMode === 'vue' || this.blocks.length === 0) {
-      IsolatedVuePluginWebView({
-        pluginId: this.pluginId,
-        serverUrl: this.serverUrl,
-        authToken: this.authToken,
-        userName: this.userName,
-        userAvatar: this.userAvatar,
-        isSuperuser: this.isSuperuser,
-        switchesToConfig: false,
-        chromeController: this.chromeController,
-        onChromeTitleChange: this.onChromeTitleChange,
-        onChromeActionsChange: this.onChromeActionsChange,
-        onRequestDismiss: this.onRequestDismiss,
-        onLegacyFallbackChange: this.onLegacyFallbackChange
-      })
+    if (this.lynxBuffer) {
+      LynxView({ url: 'moviepilot://plugin/page', buffer: this.lynxBuffer, metaData: this.lynxData, clients: this.lynxClients })
+        .width('100%').height('100%')
+    } else if (this.renderMode === 'vue') {
+      VuePluginLynxView({ pluginId: this.pluginId, serverUrl: this.serverUrl, userName: this.userName,
+        surface: 'dataPage', onClose: this.onRequestDismiss })
+    } else if (this.blocks.length === 0) {
+      Text('此插件没有数据页内容')
     } else {
       Scroll() {
         Column() {
@@ -806,14 +841,9 @@ export struct NativePluginDataPageView {
   }
 }
 
-/**
- * 鸿蒙受控隔离 Vue 模块联邦 ArkWeb 容器（1:1 实现 `moviepilot.chrome` v1 + `sheets.v1` + `confirmations.v1`）：
- * - 免二次点击直接进入，免登录自动注入 Pinia `auth`/`user`/`theme`/`MP_LOCALE`；
- * - 使用系统级 `UIContext.showAlertDialog` 响应 `confirmations.v1` 确认对话，零自定义 `Stack` 遮罩；
- * - 严格使用 `RustCoreBridge.serverAddressContains` 锁定同源导航并在销毁时清空 Cookie。
- */
+/** JSON 插件手动选择的网页样式。 */
 @Component
-export struct IsolatedVuePluginWebView {
+export struct JsonPluginWebStyle {
   @StorageLink(HarmonyAppearanceStore.KEY_IS_DARK) isDark: boolean = true;
   @StorageLink(HarmonyAppearanceStore.KEY_ACCENT_HEX) accentHex: string = '#317AF7';
   @StorageLink(HarmonyAppearanceStore.KEY_WINDOW_WIDTH_VP) @Watch('onHostWindowResize') windowWidthVp: number = 412;
@@ -832,7 +862,6 @@ export struct IsolatedVuePluginWebView {
   onLegacyFallbackChange: (legacy: boolean) => void = () => {};
 
   @State private isReady: boolean = false;
-  @State private fallbackToLegacy: boolean = false;
   private activeConfirmationId: string = '';
   private webController: webview.WebviewController = new webview.WebviewController();
   private phase: string = 'idle'; // idle | configured | preparing | active | released
@@ -1304,49 +1333,6 @@ if(!window.MoviePilotNative&&window.__mpHarmonyChromeHost){
   }
 
   build() {
-    if (!this.fallbackToLegacy) {
-      HarmonyLocalPluginShellView({
-        pluginId: this.pluginId,
-        pluginName: this.pluginId,
-        serverUrl: this.serverUrl,
-        authToken: this.authToken,
-        userName: this.userName,
-        userAvatar: this.userAvatar,
-        isSuperuser: this.isSuperuser,
-        surface: this.switchesToConfig ? 'config' : 'dataPage',
-        pluginHasPage: !this.switchesToConfig,
-        onHeaderUpdate: (title: string, actions: HarmonyPluginHeaderAction[]) => {
-          if (title.length > 0) {
-            this.onChromeTitleChange(title);
-          }
-          const mapped: VueChromeAction[] = [];
-          for (let i = 0; i < actions.length; i++) {
-            mapped.push({
-              id: actions[i].id,
-              title: actions[i].title,
-              icon: actions[i].icon,
-              enabled: actions[i].enabled
-            });
-          }
-          this.onChromeActionsChange(mapped);
-        },
-        onRequestDismiss: () => {
-          this.onRequestDismiss();
-        },
-        onFallbackToLegacy: () => {
-          this.fallbackToLegacy = true;
-          this.onLegacyFallbackChange(true);
-        },
-        onRegisterActions: (invoke: (actionId: string) => void, close: () => boolean) => {
-          if (this.chromeController) {
-            this.chromeController.invokeActionHandler = invoke;
-            this.chromeController.requestCloseHandler = close;
-          }
-        }
-      })
-        .width('100%')
-        .height('100%')
-    } else {
     Stack({ alignContent: Alignment.Center }) {
       Web({ src: this.targetUrl(), controller: this.webController })
         .javaScriptAccess(true)
@@ -1398,7 +1384,6 @@ if(!window.MoviePilotNative&&window.__mpHarmonyChromeHost){
         }
       }
     })
-    }
   }
 }
 
@@ -1593,21 +1578,11 @@ export struct NativePluginHostView {
   }
 
   build() {
-    if (this.renderMode === 'vue' || this.fields.length === 0) {
-      IsolatedVuePluginWebView({
-        pluginId: this.pluginName,
-        serverUrl: this.serverUrl,
-        authToken: this.authToken,
-        userName: this.userName,
-        userAvatar: this.userAvatar,
-        isSuperuser: this.isSuperuser,
-        switchesToConfig: this.pluginHasPage,
-        chromeController: this.chromeController,
-        onChromeTitleChange: this.onChromeTitleChange,
-        onChromeActionsChange: this.onChromeActionsChange,
-        onRequestDismiss: this.onRequestDismiss,
-        onLegacyFallbackChange: this.onLegacyFallbackChange
-      })
+    if (this.renderMode === 'vue') {
+      VuePluginLynxView({ pluginId: this.pluginName, serverUrl: this.serverUrl, userName: this.userName,
+        surface: 'config', onClose: this.onRequestDismiss })
+    } else if (this.fields.length === 0) {
+      Text('此插件没有可显示的配置项')
     } else {
       Scroll() {
         Column() {

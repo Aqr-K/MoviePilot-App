@@ -837,16 +837,9 @@ struct NativeDashboardPage: View {
         sectionTitle(widget.displayTitle, detail: widget.subtitle ?? "插件组件")
       }
       if widget.isVueRemote {
-        CinematicPanel(padding: 13) {
-          HStack(spacing: 10) {
-            Image(systemName: "puzzlepiece.extension.fill")
-              .foregroundStyle(NativeTheme.brand)
-            Text("「\(widget.displayTitle)」为 Vue 远程仪表板组件，可从底部菜单「插件」查看完整页面。")
-              .font(.caption)
-              .foregroundStyle(.secondary)
-              .frame(maxWidth: .infinity, alignment: .leading)
-          }
-        }
+        NativeVuePluginLynxContainer(session: session, pluginID: widget.pluginID, pluginName: widget.displayTitle,
+          surface: .dataPage, entryOverride: "Dashboard")
+          .frame(minHeight: 180)
       } else if widget.showBorder {
         CinematicPanel(padding: 14) {
           NativePluginJSONRenderer(session: session, nodes: widget.nodes)
@@ -1098,13 +1091,13 @@ struct NativeDashboardPage: View {
   private func loadPluginWidgets() async -> [NativeDashboardPluginWidget]? {
     guard session.user.isSuperuser, !Task.isCancelled else { return nil }
     do {
-      let metaEndpoint = try APIEndpoint(path: ["plugin", "dashboard", "meta"])
+      let metaEndpoint = try APIEndpoint(path: ["plugin", "dashboard", "meta"], responseContract: .payload)
       let metas = try await session.request(
-        metaEndpoint, as: [NativeDashboardPluginMeta].self,
+        metaEndpoint, as: DashboardPluginResponse<[NativeDashboardPluginMeta]>.self,
         requiring: PermissionRequirement(category: .admin)
       ).value
       var loaded: [NativeDashboardPluginWidget] = []
-      for meta in metas.prefix(16) where !meta.id.isEmpty {
+      for meta in metas.payload.prefix(16) where !meta.id.isEmpty {
         try Task.checkCancellation()
         let path: [String] =
           if let key = meta.key, !key.isEmpty {
@@ -1112,12 +1105,12 @@ struct NativeDashboardPage: View {
           } else {
             ["plugin", "dashboard", meta.id]
           }
-        let endpoint = try APIEndpoint(path: path)
+        let endpoint = try APIEndpoint(path: path, responseContract: .payload)
         guard
           let payload = try? await session.request(
-            endpoint, as: NativeDashboardPluginPayload.self,
+            endpoint, as: DashboardPluginResponse<NativeDashboardPluginPayload>.self,
             requiring: PermissionRequirement(category: .admin)
-          ).value
+          ).value.payload
         else { continue }
         var budget = 1200
         let nodes = NativePluginJSONNode.parseArray(
@@ -1945,6 +1938,20 @@ private struct NativeDashboardSchedule: Decodable, Sendable {
     private enum CodingKeys: String, CodingKey {
       case enable, status, value, text
       case textI18n = "text_i18n"
+    }
+  }
+}
+
+private struct DashboardPluginResponse<Value: Decodable & Sendable>: Decodable, Sendable {
+  let payload: Value
+  private enum CodingKeys: CodingKey { case success, data }
+
+  init(from decoder: Decoder) throws {
+    if let object = try? decoder.container(keyedBy: CodingKeys.self), object.contains(.success) {
+      guard try object.decode(Bool.self, forKey: .success) else { throw APIError.businessFailure }
+      payload = try object.decode(Value.self, forKey: .data)
+    } else {
+      payload = try Value(from: decoder)
     }
   }
 }

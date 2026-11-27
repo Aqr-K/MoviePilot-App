@@ -326,13 +326,14 @@ struct Index {
         this.routeStack = ['plugins'];
       } else if (kind === 'pluginDetail') {
         const pid = String(obj['plugin_id'] ?? '').trim();
-        const surf = String(obj['surface'] ?? '').toLowerCase() === 'config' ? 'config' : 'dataPage';
+        const navKey = String(obj['nav_key'] ?? '');
+        const surf = navKey ? 'appPage' : String(obj['surface'] ?? '').toLowerCase() === 'config' ? 'config' : 'dataPage';
         if (pid.length > 0) {
           this.routeStack = ['plugins'];
           MoviePilotRepository.shared().fetchPlugins('installed').then((list) => {
             const found = list.find((p) => p.id.toLowerCase() === pid.toLowerCase());
             if (found && found.renderMode.toLowerCase() === 'vue') {
-              HarmonyPluginCapsuleManager.shared().openPlugin(found.id, found.pluginName, surf, found.hasPage, found.iconUrl ?? '');
+              HarmonyPluginCapsuleManager.shared().openPlugin(found.id, found.pluginName, surf, found.hasPage, found.iconUrl ?? '', navKey);
             } else {
               AppStorage.setOrCreate('mp_pending_open_plugin_id', `${pid}|${surf}`);
             }
